@@ -1,1117 +1,768 @@
-import { useState, useEffect, useMemo, useRef } from "react";
-import "./Store.css";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
+import "./Store.css";
 
-const STORE_WHATSAPP_NUMBER = "593963223306";
-// Cuando tengas tu Client ID de PayPal Developer, pégalo aquí (o en VITE_PAYPAL_CLIENT_ID):
-const PAYPAL_CLIENT_ID =
-  import.meta?.env?.VITE_PAYPAL_CLIENT_ID || "sb";
+const WHATSAPP_NUMBER = "593963223306";
 
-const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "UNICA", "ÚNICA"];
-
-const MODEL_ORDER = [
-  "ALMA",
-  "SARA",
-  "IVO",
-  "DUA",
-  "MIA",
-  "LUCI",
-  "ZOE",
-  "LOLA",
-  "MONI",
-];
-
-const COLOR_HEX_MAP = {
-  champagne: "#e5d3b3",
-  champan: "#e5d3b3",
-  champán: "#e5d3b3",
-  "verde oliva": "#556b2f",
-  oliva: "#556b2f",
-  salvia: "#8f9e85",
-  verde: "#2e5a36",
-  crema: "#f5efe2",
-  marfil: "#f8f4ea",
-  beige: "#dfd1bc",
-  blanco: "#ffffff",
+const COLOR_MAP = {
   negro: "#181818",
-  cafe: "#5c4033",
-  café: "#5c4033",
-  "cafe oscuro": "#3d281e",
-  "café oscuro": "#3d281e",
-  rosado: "#e7b8c0",
-  rojo: "#9e2a2b",
-  azul: "#2b4c7e",
-  celeste: "#a6c5d8",
-  morado: "#6d4c7d",
-  gris: "#9ea3a8",
-  dorado: "#c6a046",
+  black: "#181818",
+  blanco: "#f8f7f4",
+  white: "#f8f7f4",
+  ivory: "#f4efe6",
+  marfil: "#f4efe6",
+  crema: "#ede4d3",
+  beige: "#d8c7b0",
+  arena: "#cfc0aa",
+  camel: "#b68e65",
+  cafe: "#4e3629",
+  moka: "#5c4033",
+  chocolate: "#3b261d",
+  vino: "#5c1d28",
+  burgundy: "#5c1d28",
+  rojo: "#9e2323",
+  rosa: "#e6b8c2",
+  rosado: "#e6b8c2",
+  nude: "#dcbba6",
+  celeste: "#9ab6cc",
+  azul: "#233d63",
+  marino: "#1a2b49",
+  verde: "#1e3d2f",
+  oliva: "#3d4a35",
+  salvia: "#8fa18e",
+  lila: "#b5a6c9",
+  morado: "#593e67",
+  gris: "#8e9194",
 };
 
-function getColorHex(colorName) {
-  const key = String(colorName || "")
-    .trim()
-    .toLowerCase();
-  return COLOR_HEX_MAP[key] || "#d6cbb8";
-}
-
-function resolveModelName(item) {
-  const rawModel = String(item.model || "").trim().toUpperCase();
-  const rawName = String(item.name || "").trim().toUpperCase();
-  const genericWords = new Set(["BODY", "BODYS", "BLUSA", "BLUSAS", "ROPA", "PRENDA"]);
-
-  if (rawModel && !genericWords.has(rawModel)) return rawModel;
-  if (rawName && !genericWords.has(rawName)) return rawName;
-  return rawModel || rawName || "MODELO";
-}
-
-function getSizeIndex(size) {
-  const s = String(size || "").trim().toUpperCase();
-  const idx = SIZE_ORDER.indexOf(s);
-  return idx === -1 ? 99 : idx;
-}
-
-function MonogramLB({ size = 34 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 100"
-      fill="none"
-      aria-hidden="true"
-    >
-      <text
-        x="15"
-        y="74"
-        fill="#d4af37"
-        fontFamily="Cormorant Garamond, Georgia, serif"
-        fontSize="72"
-        fontWeight="600"
-      >
-        L
-      </text>
-      <text
-        x="43"
-        y="74"
-        fill="#d4af37"
-        fontFamily="Cormorant Garamond, Georgia, serif"
-        fontSize="72"
-        fontWeight="600"
-      >
-        B
-      </text>
-    </svg>
-  );
-}
-
-function PayPalButtonBox({ total, disabled, onSuccess, onError }) {
-  const containerRef = useRef(null);
-  const [sdkReady, setSdkReady] = useState(false);
-  const [sdkFailed, setSdkFailed] = useState(false);
-
-  useEffect(() => {
-    if (!PAYPAL_CLIENT_ID || PAYPAL_CLIENT_ID === "sb") {
-      setSdkFailed(true);
-      return;
-    }
-
-    if (window.paypal) {
-      setSdkReady(true);
-      return;
-    }
-
-    const scriptId = "labody-paypal-sdk";
-    let script = document.getElementById(scriptId);
-
-    if (!script) {
-      script = document.createElement("script");
-      script.id = scriptId;
-      script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
-        PAYPAL_CLIENT_ID
-      )}&currency=USD&intent=capture`;
-      script.async = true;
-      script.onload = () => setSdkReady(true);
-      script.onerror = () => setSdkFailed(true);
-      document.body.appendChild(script);
-    } else {
-      script.addEventListener("load", () => setSdkReady(true));
-      script.addEventListener("error", () => setSdkFailed(true));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!sdkReady || !window.paypal || !containerRef.current || disabled) return;
-
-    containerRef.current.innerHTML = "";
-    try {
-      window.paypal
-        .Buttons({
-          style: {
-            layout: "horizontal",
-            color: "gold",
-            shape: "rect",
-            label: "paypal",
-            height: 44,
-            tagline: false,
-          },
-          createOrder: (_data, actions) => {
-            return actions.order.create({
-              purchase_units: [
-                {
-                  description: "Compra en LaBODY.EC",
-                  amount: {
-                    currency_code: "USD",
-                    value: Number(total || 0).toFixed(2),
-                  },
-                },
-              ],
-            });
-          },
-          onApprove: async (_data, actions) => {
-            const details = await actions.order.capture();
-            if (onSuccess) onSuccess(details);
-          },
-          onError: (err) => {
-            console.error("Error PayPal:", err);
-            if (onError) onError(err);
-          },
-        })
-        .render(containerRef.current);
-    } catch (err) {
-      console.error("Error renderizando PayPal:", err);
-      setSdkFailed(true);
-    }
-  }, [sdkReady, total, disabled, onSuccess, onError]);
-
-  if (sdkFailed) {
-    return (
-      <div
-        style={{
-          fontSize: "11px",
-          color: "#667067",
-          textAlign: "center",
-          padding: "8px 10px",
-          background: "#ffffff",
-          border: "1px dashed #d7c4a3",
-        }}
-      >
-        💳 Pago con tarjeta / PayPal listo para activar con tu{" "}
-        <strong>Client ID de PayPal</strong>.
-      </div>
-    );
+function resolveColorHex(colorName = "") {
+  const key = colorName.toLowerCase().trim();
+  if (COLOR_MAP[key]) return COLOR_MAP[key];
+  for (const [k, hex] of Object.entries(COLOR_MAP)) {
+    if (key.includes(k)) return hex;
   }
-
-  return <div ref={containerRef} style={{ minHeight: "44px" }} />;
+  return "#c9bfb2";
 }
 
-export default function Store({ onOpenAdmin }) {
-  const [variants, setVariants] = useState([]);
+export default function Store() {
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("ALL");
+  const [selectedSizeFilter, setSelectedSizeFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [activeCardColor, setActiveCardColor] = useState({});
 
-  const [activeFilter, setActiveFilter] = useState("TODOS");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  // Quick View Modal
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [modalColor, setModalColor] = useState("");
+  const [modalSize, setModalSize] = useState("");
 
-  // Modal de producto
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [selectedColor, setSelectedColor] = useState("");
-  const [selectedSize, setSelectedSize] = useState("");
-
-  // Bolsa de compras (Carrito)
+  // Bag Drawer & Checkout
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState([]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerCity, setCustomerCity] = useState("");
-  const [checkoutNotice, setCheckoutNotice] = useState("");
-  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    let alive = true;
-
-    async function loadPublicCatalog() {
-      setLoading(true);
-      try {
-        // 1. Intentar leer desde la vista segura `public_catalog` (sin costos ni stock numérico)
-        const { data: viewData, error: viewErr } = await supabase
-          .from("public_catalog")
-          .select("id, name, model, category, size, color, price, image_url, in_stock");
-
-        if (!viewErr && Array.isArray(viewData)) {
-          if (alive) {
-            setVariants(
-              viewData.map((row) => ({
-                id: row.id,
-                model: resolveModelName(row),
-                garment: row.name || "Body",
-                category: row.category || "Ropa",
-                size: String(row.size || "M").trim().toUpperCase(),
-                color: String(row.color || "Único").trim(),
-                price: Number(row.price) || 0,
-                imageUrl: row.image_url || "",
-                inStock: Boolean(row.in_stock),
-              }))
-            );
-          }
-          return;
-        }
-
-        // 2. Respaldo si aún no crean la vista SQL: pedir ÚNICAMENTE columnas públicas (jamás `cost`)
-        const { data: prodData, error: prodErr } = await supabase
-          .from("products")
-          .select("id, name, model, category, size, color, price, image_url, stock");
-
-        if (prodErr) throw prodErr;
-
-        if (alive) {
-          setVariants(
-            (prodData || []).map((row) => ({
-              id: row.id,
-              model: resolveModelName(row),
-              garment: row.name || "Body",
-              category: row.category || "Ropa",
-              size: String(row.size || "M").trim().toUpperCase(),
-              color: String(row.color || "Único").trim(),
-              price: Number(row.price) || 0,
-              imageUrl: row.image_url || "",
-              inStock: (Number(row.stock) || 0) > 0,
-            }))
-          );
-        }
-      } catch (err) {
-        console.error("Error cargando catálogo público:", err);
-      } finally {
-        if (alive) setLoading(false);
-      }
-    }
-
-    loadPublicCatalog();
-    return () => {
-      alive = false;
-    };
+    fetchCatalog();
   }, []);
 
-  // Agrupar variantes por Modelo para vista editorial limpia tipo Zara
-  const modelGroups = useMemo(() => {
-    const map = new Map();
+  async function fetchCatalog() {
+    setLoading(true);
+    try {
+      let { data, error } = await supabase.from("public_catalog").select("*");
+      if (error || !data) {
+        const fallback = await supabase.from("productos").select("*");
+        data = fallback.data || [];
+      }
+      setItems(data);
+    } catch (err) {
+      console.error("Error cargando catálogo:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-    variants.forEach((v) => {
-      const key = v.model;
+  // Agrupar variantes por modelo
+  const products = useMemo(() => {
+    const map = new Map();
+    items.forEach((row) => {
+      const rawName = (row.modelo || row.nombre || "BODY").trim();
+      const key = rawName.toUpperCase();
+      const stock = Number(row.stock ?? row.cantidad ?? 0);
+      const price = Number(row.precio_venta ?? row.precio ?? 20);
+      const color = (row.color || "Único").trim();
+      const talla = (row.talla || "Única").trim().toUpperCase();
+      const foto = row.foto_url || row.imagen_url || row.image_url || "";
+
       if (!map.has(key)) {
         map.set(key, {
-          model: key,
-          garment: v.garment,
-          category: v.category,
-          price: v.price,
-          imageUrl: v.imageUrl,
+          key,
+          name: rawName,
+          price,
+          totalStock: 0,
           variants: [],
-          colors: [],
-          sizes: [],
-          hasAnyStock: false,
+          colors: new Set(),
+          sizes: new Set(),
+          photosByColor: {},
+          defaultPhoto: foto,
         });
       }
 
-      const group = map.get(key);
-      group.variants.push(v);
-      if (!group.imageUrl && v.imageUrl) {
-        group.imageUrl = v.imageUrl;
+      const prod = map.get(key);
+      prod.totalStock += stock;
+      prod.colors.add(color);
+      prod.sizes.add(talla);
+      if (foto) {
+        prod.photosByColor[color] = foto;
+        if (!prod.defaultPhoto) prod.defaultPhoto = foto;
       }
-      if (v.inStock) {
-        group.hasAnyStock = true;
-      }
-
-      if (
-        v.color &&
-        !group.colors.some((c) => c.toLowerCase() === v.color.toLowerCase())
-      ) {
-        group.colors.push(v.color);
-      }
-
-      if (v.size && !group.sizes.includes(v.size)) {
-        group.sizes.push(v.size);
-      }
+      prod.variants.push({
+        id: row.id,
+        color,
+        talla,
+        stock,
+        price,
+        foto,
+      });
     });
 
-    const list = Array.from(map.values()).map((g) => ({
-      ...g,
-      sizes: [...g.sizes].sort((a, b) => getSizeIndex(a) - getSizeIndex(b)),
+    return Array.from(map.values()).map((p) => ({
+      ...p,
+      colors: Array.from(p.colors),
+      sizes: Array.from(p.sizes),
     }));
+  }, [items]);
 
-    return list.sort((a, b) => {
-      const idxA = MODEL_ORDER.indexOf(a.model);
-      const idxB = MODEL_ORDER.indexOf(b.model);
-      const rankA = idxA === -1 ? 99 : idxA;
-      const rankB = idxB === -1 ? 99 : idxB;
-      if (rankA !== rankB) return rankA - rankB;
-      return a.model.localeCompare(b.model, "es");
-    });
-  }, [variants]);
-
-  const filteredGroups = useMemo(() => {
-    return modelGroups.filter((g) => {
-      if (activeFilter === "DISPONIBLES" && !g.hasAnyStock) return false;
-      if (activeFilter === "BEST SELLERS") {
-        const topSet = new Set(["ALMA", "SARA", "IVO", "DUA"]);
-        if (!topSet.has(g.model)) return false;
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      if (activeTab === "AVAILABLE" && p.totalStock <= 0) return false;
+      if (selectedSizeFilter !== "ALL") {
+        const hasSizeInStock = p.variants.some(
+          (v) => v.talla === selectedSizeFilter && v.stock > 0
+        );
+        if (!hasSizeInStock) return false;
       }
-      const term = searchTerm.trim().toLowerCase();
-      if (!term) return true;
-      const haystack = [g.model, g.garment, ...g.colors, ...g.sizes]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(term);
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const matchName = p.name.toLowerCase().includes(q);
+        const matchColor = p.colors.some((c) => c.toLowerCase().includes(q));
+        if (!matchName && !matchColor) return false;
+      }
+      return true;
     });
-  }, [modelGroups, activeFilter, searchTerm]);
+  }, [products, activeTab, selectedSizeFilter, search]);
 
-  function openProductModal(group, preferredColor = "") {
-    const initialColor = preferredColor || group.colors[0] || "";
-    const matchingByColor = group.variants.filter(
-      (v) => v.color.toLowerCase() === initialColor.toLowerCase()
+  function openProductModal(product) {
+    const preColor = activeCardColor[product.key] || product.colors[0] || "";
+    const availableSizesForColor = product.variants.filter(
+      (v) => v.color === preColor && v.stock > 0
     );
-    const firstAvailable =
-      matchingByColor.find((v) => v.inStock) ||
-      matchingByColor[0] ||
-      group.variants[0];
+    const preSize =
+      availableSizesForColor[0]?.talla || product.sizes[0] || "";
 
-    setSelectedGroup(group);
-    setSelectedColor(initialColor);
-    setSelectedSize(firstAvailable ? firstAvailable.size : group.sizes[0] || "");
+    setSelectedProduct(product);
+    setModalColor(preColor);
+    setModalSize(preSize);
   }
 
-  const activeModalVariant = useMemo(() => {
-    if (!selectedGroup) return null;
-    return (
-      selectedGroup.variants.find(
-        (v) =>
-          v.color.toLowerCase() === selectedColor.toLowerCase() &&
-          v.size === selectedSize
-      ) ||
-      selectedGroup.variants.find(
-        (v) => v.color.toLowerCase() === selectedColor.toLowerCase()
-      ) ||
-      selectedGroup.variants[0] ||
-      null
-    );
-  }, [selectedGroup, selectedColor, selectedSize]);
+  function addToBag(product, color, talla) {
+    const variant =
+      product.variants.find((v) => v.color === color && v.talla === talla) ||
+      product.variants[0];
+    if (!variant) return;
 
-  function handleAddToBag() {
-    if (!selectedGroup || !activeModalVariant || !activeModalVariant.inStock) {
-      return;
-    }
-
+    const itemKey = `${product.key}-${color}-${talla}`;
     setBag((prev) => {
-      const existingIdx = prev.findIndex(
-        (it) => String(it.variantId) === String(activeModalVariant.id)
-      );
-      if (existingIdx !== -1) {
-        const updated = [...prev];
-        updated[existingIdx] = {
-          ...updated[existingIdx],
-          quantity: updated[existingIdx].quantity + 1,
-        };
-        return updated;
+      const existing = prev.find((i) => i.itemKey === itemKey);
+      if (existing) {
+        return prev.map((i) =>
+          i.itemKey === itemKey ? { ...i, qty: i.qty + 1 } : i
+        );
       }
       return [
         ...prev,
         {
-          variantId: activeModalVariant.id,
-          model: selectedGroup.model,
-          size: activeModalVariant.size,
-          color: activeModalVariant.color,
-          price: activeModalVariant.price,
-          imageUrl: activeModalVariant.imageUrl || selectedGroup.imageUrl,
-          quantity: 1,
+          itemKey,
+          variantId: variant.id,
+          name: product.name,
+          color,
+          talla,
+          price: variant.price || product.price,
+          qty: 1,
         },
       ];
     });
-
-    setSelectedGroup(null);
-    setCheckoutNotice("");
+    setSelectedProduct(null);
     setBagOpen(true);
   }
 
-  function updateBagQty(variantId, delta) {
+  function updateQty(itemKey, delta) {
     setBag((prev) =>
       prev
-        .map((it) =>
-          String(it.variantId) === String(variantId)
-            ? { ...it, quantity: Math.max(0, it.quantity + delta) }
-            : it
+        .map((item) =>
+          item.itemKey === itemKey ? { ...item, qty: item.qty + delta } : item
         )
-        .filter((it) => it.quantity > 0)
+        .filter((item) => item.qty > 0)
     );
   }
 
-  const bagTotalUnits = bag.reduce((sum, it) => sum + it.quantity, 0);
-  const bagSubtotal = bag.reduce(
-    (sum, it) => sum + it.price * it.quantity,
-    0
-  );
+  const totalBagCount = bag.reduce((acc, i) => acc + i.qty, 0);
+  const totalBagAmount = bag.reduce((acc, i) => acc + i.price * i.qty, 0);
 
-  async function saveWebOrderInSupabase(paymentMethodLabel, noteExtra = "") {
+  async function handleWhatsAppCheckout(e) {
+    e.preventDefault();
     if (bag.length === 0) return;
-    const summaryText = bag
-      .map((it) => `${it.model} (${it.size} · ${it.color}) x${it.quantity}`)
-      .join(", ");
-
-    const payload = {
-      product_id: bag[0]?.variantId || null,
-      customer_name: customerName.trim() || "Clienta Web",
-      customer_phone: customerPhone.trim() || null,
-      customer_city: customerCity.trim() || null,
-      product_name: summaryText,
-      quantity: bagTotalUnits,
-      total: Number(bagSubtotal.toFixed(2)),
-      status:
-        paymentMethodLabel === "PayPal"
-          ? "Pagado / Por preparar"
-          : "Apartado / Por pagar",
-      delivery_type: "Envío / Courier",
-      notes: [`Web (${paymentMethodLabel})`, noteExtra]
-        .filter(Boolean)
-        .join(" · "),
-    };
+    setSubmitting(true);
 
     try {
-      await supabase.from("orders").insert([payload]);
-    } catch (err) {
-      console.warn("No se pudo registrar orden automática:", err);
+      await supabase.from("pedidos_web").insert([
+        {
+          cliente_nombre: customerName || "Cliente Web",
+          cliente_telefono: customerPhone || "",
+          ciudad: customerCity || "",
+          direccion: customerAddress || "",
+          items: bag,
+          total: totalBagAmount,
+          estado: "pendiente",
+        },
+      ]);
+    } catch (_) {
+      // Continuar a WhatsApp incluso si la tabla opcional aún no existe
     }
-  }
 
-  async function handleOrderWhatsApp() {
-    if (bag.length === 0 || submittingOrder) return;
-    setSubmittingOrder(true);
+    const lines = bag.map(
+      (i) =>
+        `• ${i.qty}x ${i.name} (${i.color} / Talla ${i.talla}) - $${(
+          i.price * i.qty
+        ).toFixed(2)}`
+    );
 
-    try {
-      await saveWebOrderInSupabase("WhatsApp");
+    const msg = [
+      `Hola *LaBODY.EC*, quiero realizar este pedido:`,
+      ``,
+      ...lines,
+      ``,
+      `*Total:* $${totalBagAmount.toFixed(2)}`,
+      customerName ? `*Nombre:* ${customerName}` : "",
+      customerCity ? `*Ciudad:* ${customerCity}` : "",
+      customerAddress ? `*Dirección:* ${customerAddress}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-      const lines = bag.map(
-        (it) =>
-          `• *${it.model}* — Talla ${it.size} · Color ${it.color} (x${it.quantity}): $${(
-            it.price * it.quantity
-          ).toFixed(2)}`
-      );
-
-      const clientLines = [
-        customerName.trim() ? `Nombre: ${customerName.trim()}` : "",
-        customerPhone.trim() ? `Celular: ${customerPhone.trim()}` : "",
-        customerCity.trim() ? `Ciudad: ${customerCity.trim()}` : "",
-      ].filter(Boolean);
-
-      const message = [
-        "Hola *LaBODY.EC* ✨ Quisiera realizar el siguiente pedido:",
-        "",
-        ...lines,
-        "",
-        `*Total estimado: $${bagSubtotal.toFixed(2)}*`,
-        ...(clientLines.length > 0 ? ["", ...clientLines] : []),
-        "",
-        "Quedo atenta para coordinar el envío y pago. 💚",
-      ].join("\n");
-
-      const waUrl = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-        message
-      )}`;
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-      setCheckoutNotice(
-        "¡Listo! Se abrió WhatsApp con tu pedido armado para coordinar el envío."
-      );
-    } finally {
-      setSubmittingOrder(false);
-    }
-  }
-
-  async function handlePayPalSuccess(details) {
-    const payerName =
-      details?.payer?.name?.given_name || customerName.trim() || "Clienta PayPal";
-    const orderCode = details?.id || "";
-    await saveWebOrderInSupabase("PayPal", orderCode ? `ID: ${orderCode}` : "");
-    setBag([]);
-    setCheckoutNotice(
-      `¡Gracias ${payerName}! Tu pago en línea fue confirmado. Te contactaremos pronto para el envío.`
+    setSubmitting(false);
+    window.open(
+      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,
+      "_blank"
     );
   }
 
   return (
-    <div className="lb-store">
-      {/* Barra superior */}
+    <div>
+      {/* CINTILLO SUPERIOR */}
       <div className="lb-announcement">
-        Envíos a todo el Ecuador · <span>Compra en línea o vía WhatsApp</span>
+        Envíos seguros a todo el Ecuador · Compra en línea o vía WhatsApp
       </div>
 
-      {/* Header minimalista */}
+      {/* NAVBAR */}
       <header className="lb-header">
         <div className="lb-header-inner">
-          <nav className="lb-nav-links" aria-label="Categorías">
-            {[
-              ["TODOS", "Colección"],
-              ["BEST SELLERS", "Best Sellers"],
-              ["DISPONIBLES", "Disponibles"],
-            ].map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                className={`lb-nav-btn ${activeFilter === val ? "active" : ""}`}
-                onClick={() => setActiveFilter(val)}
-              >
-                {label}
-              </button>
-            ))}
+          <nav className="lb-nav-links">
+            <button
+              className={`lb-nav-btn ${activeTab === "ALL" ? "active" : ""}`}
+              onClick={() => setActiveTab("ALL")}
+            >
+              Colección
+            </button>
+            <button
+              className={`lb-nav-btn ${
+                activeTab === "AVAILABLE" ? "active" : ""
+              }`}
+              onClick={() => setActiveTab("AVAILABLE")}
+            >
+              Disponibles
+            </button>
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}`}
+              target="_blank"
+              rel="noreferrer"
+              className="lb-nav-btn"
+              style={{ textDecoration: "none" }}
+            >
+              Asesoría
+            </a>
           </nav>
 
-          <button
-            type="button"
-            className="lb-brand-logo"
+          <div
+            className="lb-brand"
             onClick={() => {
-              setActiveFilter("TODOS");
-              setSearchTerm("");
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              setActiveTab("ALL");
+              setSelectedSizeFilter("ALL");
+              setSearch("");
             }}
           >
-            <div className="lb-monogram-badge">
-              <MonogramLB size={24} />
-            </div>
-            <span className="lb-wordmark">LaBODY</span>
-          </button>
+            <span className="lb-brand-monogram">LB</span>
+            <span className="lb-brand-name">LaBODY</span>
+          </div>
 
           <div className="lb-header-actions">
-            <button
-              type="button"
-              className="lb-icon-btn"
-              aria-label="Buscar modelo"
-              onClick={() => setSearchOpen((prev) => !prev)}
-            >
-              🔍
-            </button>
-
-            <button
-              type="button"
-              className="lb-icon-btn"
-              aria-label="Abrir bolsa de compras"
-              onClick={() => setBagOpen(true)}
-            >
-              <span>BOLSA</span>
-              <span className="lb-bag-count">{bagTotalUnits}</span>
-            </button>
-          </div>
-        </div>
-
-        {searchOpen && (
-          <div className="lb-search-bar">
-            <div className="lb-search-input-wrap">
+            <div className="lb-search-box">
               <input
                 type="text"
                 className="lb-search-input"
-                autoFocus
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar modelo (Alma, Sara, Ivo, Dua), color o talla..."
+                placeholder="Buscar modelo o color..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm("")}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    color: "#667067",
-                  }}
-                >
-                  ✕
-                </button>
-              )}
             </div>
-          </div>
-        )}
-      </header>
 
-      {/* Hero Editorial */}
-      <section className="lb-hero">
-        <div className="lb-hero-inner">
-          <div>
-            <span className="lb-hero-kicker">COLECCIÓN BODYS · ECUADOR</span>
-            <h1 className="lb-hero-title">
-              LA SILUETA PERFECTA, DISEÑADA PARA TI
-            </h1>
-            <p className="lb-hero-sub">
-              Cortes limpios, telas suaves de ajuste impecable y tonos
-              atemporales. Explora cada modelo, elige tu talla y pídelo en un
-              toque.
-            </p>
-            <button
-              type="button"
-              className="lb-hero-cta"
-              onClick={() => {
-                document
-                  .getElementById("lb-catalogo")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              Explorar colección
+            <button className="lb-bag-btn" onClick={() => setBagOpen(true)}>
+              <span>Bolsa</span>
+              <span className="lb-bag-count">({totalBagCount})</span>
             </button>
           </div>
+        </div>
+      </header>
 
-          <div className="lb-hero-emblem-card">
-            <MonogramLB size={86} />
-            <span>LaBODY · ESSENTIALS</span>
+      {/* PORTADA EDITORIAL LIMPIA */}
+      <section className="lb-hero">
+        <div className="lb-hero-inner">
+          <span className="lb-hero-eyebrow">Colección Essentials · Ecuador</span>
+          <h1 className="lb-hero-title">
+            La silueta perfecta, <em>diseñada para ti</em>
+          </h1>
+          <p className="lb-hero-sub">
+            Cortes limpios, telas suaves de doble forro y tonos atemporales que
+            estilizan sin marcar. Explora cada modelo, elige tu talla y pídelo en
+            segundos.
+          </p>
+          <div className="lb-hero-cta-group">
+            <button
+              className="lb-btn-primary"
+              onClick={() =>
+                document
+                  .getElementById("catalogo")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              Explorar Colección
+            </button>
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}`}
+              target="_blank"
+              rel="noreferrer"
+              className="lb-btn-outline"
+            >
+              Atención por WhatsApp
+            </a>
           </div>
         </div>
       </section>
 
-      {/* Catálogo por Modelo */}
-      <section id="lb-catalogo" className="lb-catalog-section">
-        <div className="lb-section-head">
-          <h2>Nuestros Modelos</h2>
-          <p>Disponibilidad actualizada en tiempo real</p>
+      {/* CINTA DE CONFIANZA */}
+      <div className="lb-trust-strip">
+        <div className="lb-trust-inner">
+          <span>✦ Tejido suave de alta elasticidad</span>
+          <span>✦ Stock actualizado en tiempo real</span>
+          <span>✦ Envíos 24–48h a todo el país</span>
+        </div>
+      </div>
+
+      {/* CATÁLOGO */}
+      <main id="catalogo" className="lb-catalog-section">
+        <div className="lb-catalog-header">
+          <div>
+            <h2 className="lb-section-title">Nuestros Modelos</h2>
+            <p className="lb-section-meta">
+              {filteredProducts.length} diseños disponibles en colección
+            </p>
+          </div>
+
+          <div className="lb-filters">
+            <span className="lb-filter-label">Talla:</span>
+            {["ALL", "XS", "S", "M", "L", "XL"].map((size) => (
+              <button
+                key={size}
+                className={`lb-pill ${
+                  selectedSizeFilter === size ? "active" : ""
+                }`}
+                onClick={() => setSelectedSizeFilter(size)}
+              >
+                {size === "ALL" ? "Todas" : size}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "48px 16px",
-              color: "#667067",
-              fontSize: "13px",
-              letterSpacing: "0.1em",
-            }}
-          >
-            CARGANDO COLECCIÓN...
-          </div>
-        ) : filteredGroups.length === 0 ? (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "48px 16px",
-              color: "#667067",
-              fontSize: "13px",
-            }}
-          >
-            No encontramos modelos con ese filtro.
-          </div>
+          <p style={{ textAlign: "center", padding: "60px 0", color: "#888" }}>
+            Cargando colección...
+          </p>
         ) : (
           <div className="lb-grid">
-            {filteredGroups.map((group) => (
-              <article
-                key={group.model}
-                className="lb-card"
-                onClick={() => openProductModal(group)}
-              >
-                <div className="lb-card-media">
-                  {group.imageUrl ? (
-                    <img
-                      src={group.imageUrl}
-                      alt={`Body ${group.model} LaBODY.EC`}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="lb-editorial-placeholder">
-                      <MonogramLB size={46} />
-                      <div className="lb-ph-model">{group.model}</div>
-                      <div className="lb-ph-sub">LaBODY · ECUADOR</div>
-                    </div>
-                  )}
+            {filteredProducts.map((product) => {
+              const currentColor =
+                activeCardColor[product.key] || product.colors[0] || "";
+              const displayPhoto =
+                product.photosByColor[currentColor] || product.defaultPhoto;
+              const shortTitle = product.name
+                .replace(/^body\s+/i, "")
+                .toUpperCase();
 
-                  {!group.hasAnyStock && (
-                    <span className="lb-card-badge soldout">Agotado</span>
-                  )}
-                </div>
+              return (
+                <article
+                  key={product.key}
+                  className="lb-card"
+                  onClick={() => openProductModal(product)}
+                >
+                  <div className="lb-card-media">
+                    {product.totalStock <= 0 ? (
+                      <span className="lb-badge soldout">Agotado</span>
+                    ) : (
+                      <span className="lb-badge">Disponible</span>
+                    )}
 
-                <div className="lb-card-info">
-                  <div className="lb-card-title-row">
-                    <h3 className="lb-card-title">BODY {group.model}</h3>
+                    {displayPhoto ? (
+                      <img
+                        src={displayPhoto}
+                        alt={product.name}
+                        className="lb-card-img"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="lb-editorial-placeholder">
+                        <div className="lb-ph-top">
+                          <span>LaBODY</span>
+                          <span>ESSENTIALS</span>
+                        </div>
+                        <div className="lb-ph-center">
+                          <div className="lb-ph-watermark">{shortTitle}</div>
+                          <div className="lb-ph-caption">
+                            {currentColor || "Colección"}
+                          </div>
+                        </div>
+                        <div className="lb-ph-bottom">ECUADOR</div>
+                      </div>
+                    )}
+
+                    {product.totalStock > 0 && (
+                      <button
+                        className="lb-quick-add"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openProductModal(product);
+                        }}
+                      >
+                        Elegir Talla y Color
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="lb-card-row">
+                    <h3 className="lb-card-title">{product.name}</h3>
                     <span className="lb-card-price">
-                      ${group.price.toFixed(2)}
+                      ${product.price.toFixed(2)}
                     </span>
                   </div>
 
-                  {group.colors.length > 0 && (
-                    <div
-                      className="lb-swatches"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {group.colors.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          title={color}
-                          aria-label={`Color ${color}`}
-                          className="lb-swatch"
-                          style={{ backgroundColor: getColorHex(color) }}
-                          onClick={() => openProductModal(group, color)}
-                        />
-                      ))}
-                    </div>
-                  )}
+                  <div
+                    className="lb-swatches"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {product.colors.map((c) => (
+                      <button
+                        key={c}
+                        title={c}
+                        className={`lb-swatch ${
+                          currentColor === c ? "active" : ""
+                        }`}
+                        style={{ backgroundColor: resolveColorHex(c) }}
+                        onClick={() =>
+                          setActiveCardColor((prev) => ({
+                            ...prev,
+                            [product.key]: c,
+                          }))
+                        }
+                      />
+                    ))}
+                  </div>
 
                   <div className="lb-card-sizes">
-                    Tallas:{" "}
-                    {group.sizes.map((sz, idx) => {
-                      const sizeAvailable = group.variants.some(
-                        (v) => v.size === sz && v.inStock
-                      );
-                      return (
-                        <span key={sz}>
-                          <span className={sizeAvailable ? "" : "unavailable"}>
-                            {sz}
-                          </span>
-                          {idx < group.sizes.length - 1 ? " · " : ""}
-                        </span>
-                      );
-                    })}
+                    Tallas: {product.sizes.join(" · ")}
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
-      </section>
+      </main>
 
-      {/* Modal de Producto (Selección de Color y Talla) */}
-      {selectedGroup && (
+      {/* MODAL DETALLE DE PRODUCTO */}
+      {selectedProduct && (
         <div
-          className="lb-modal-backdrop"
-          onClick={() => setSelectedGroup(null)}
+          className="lb-backdrop"
+          onClick={() => setSelectedProduct(null)}
         >
-          <div
-            className="lb-product-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="lb-modal" onClick={(e) => e.stopPropagation()}>
             <button
-              type="button"
               className="lb-modal-close"
-              aria-label="Cerrar"
-              onClick={() => setSelectedGroup(null)}
+              onClick={() => setSelectedProduct(null)}
             >
               ✕
             </button>
 
             <div className="lb-modal-media">
-              {activeModalVariant?.imageUrl || selectedGroup.imageUrl ? (
+              {selectedProduct.photosByColor[modalColor] ||
+              selectedProduct.defaultPhoto ? (
                 <img
-                  src={activeModalVariant?.imageUrl || selectedGroup.imageUrl}
-                  alt={`Body ${selectedGroup.model}`}
+                  src={
+                    selectedProduct.photosByColor[modalColor] ||
+                    selectedProduct.defaultPhoto
+                  }
+                  alt={selectedProduct.name}
                 />
               ) : (
                 <div className="lb-editorial-placeholder">
-                  <MonogramLB size={64} />
-                  <div className="lb-ph-model">{selectedGroup.model}</div>
-                  <div className="lb-ph-sub">LaBODY · ECUADOR</div>
+                  <div className="lb-ph-top">
+                    <span>LaBODY</span>
+                    <span>ESSENTIALS</span>
+                  </div>
+                  <div className="lb-ph-center">
+                    <div className="lb-ph-watermark">
+                      {selectedProduct.name
+                        .replace(/^body\s+/i, "")
+                        .toUpperCase()}
+                    </div>
+                    <div className="lb-ph-caption">{modalColor}</div>
+                  </div>
+                  <div className="lb-ph-bottom">ECUADOR</div>
                 </div>
               )}
             </div>
 
             <div className="lb-modal-body">
-              <div>
-                <span className="lb-modal-kicker">COLECCIÓN LaBODY.EC</span>
-                <h2 className="lb-modal-title">BODY {selectedGroup.model}</h2>
-                <div className="lb-modal-price">
-                  $
-                  {(activeModalVariant?.price ?? selectedGroup.price).toFixed(2)}
-                </div>
+              <span className="lb-modal-tag">Colección LaBODY · Ecuador</span>
+              <h3 className="lb-modal-title">{selectedProduct.name}</h3>
+              <div className="lb-modal-price">
+                ${selectedProduct.price.toFixed(2)}
+              </div>
+              <p className="lb-modal-desc">
+                Confeccionado en tejido suave de alta recuperación que se adapta
+                con naturalidad a tu silueta. Ideal para usar solo o como base
+                de cualquier look.
+              </p>
 
-                {/* Selector de Color */}
-                {selectedGroup.colors.length > 0 && (
-                  <div style={{ marginBottom: "20px" }}>
-                    <span className="lb-option-label">
-                      Color: <strong>{selectedColor}</strong>
-                    </span>
-                    <div style={{ display: "flex", gap: "10px" }}>
-                      {selectedGroup.colors.map((color) => {
-                        const isSelected =
-                          color.toLowerCase() === selectedColor.toLowerCase();
-                        return (
-                          <button
-                            key={color}
-                            type="button"
-                            title={color}
-                            onClick={() => {
-                              setSelectedColor(color);
-                              const validSize = selectedGroup.variants.find(
-                                (v) =>
-                                  v.color.toLowerCase() ===
-                                    color.toLowerCase() && v.inStock
-                              );
-                              if (validSize) {
-                                setSelectedSize(validSize.size);
-                              }
-                            }}
-                            className={`lb-swatch ${
-                              isSelected ? "selected" : ""
-                            }`}
-                            style={{
-                              width: "22px",
-                              height: "22px",
-                              backgroundColor: getColorHex(color),
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Selector de Talla */}
-                <div>
-                  <span className="lb-option-label">Talla</span>
-                  <div className="lb-size-pills">
-                    {selectedGroup.sizes.map((sz) => {
-                      const variantForSize = selectedGroup.variants.find(
-                        (v) =>
-                          v.color.toLowerCase() ===
-                            selectedColor.toLowerCase() && v.size === sz
-                      );
-                      const available = Boolean(variantForSize?.inStock);
-                      return (
-                        <button
-                          key={sz}
-                          type="button"
-                          disabled={!available}
-                          className={`lb-size-pill ${
-                            selectedSize === sz ? "active" : ""
-                          }`}
-                          onClick={() => setSelectedSize(sz)}
-                        >
-                          {sz}
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div className="lb-option-group">
+                <span className="lb-option-label">
+                  Color: <strong>{modalColor}</strong>
+                </span>
+                <div className="lb-swatches">
+                  {selectedProduct.colors.map((c) => (
+                    <button
+                      key={c}
+                      title={c}
+                      className={`lb-swatch ${
+                        modalColor === c ? "active" : ""
+                      }`}
+                      style={{
+                        width: 22,
+                        height: 22,
+                        backgroundColor: resolveColorHex(c),
+                      }}
+                      onClick={() => setModalColor(c)}
+                    />
+                  ))}
                 </div>
               </div>
 
-              <div style={{ display: "grid", gap: "10px" }}>
-                <button
-                  type="button"
-                  className="lb-btn-primary"
-                  disabled={!activeModalVariant?.inStock}
-                  onClick={handleAddToBag}
-                >
-                  {activeModalVariant?.inStock
-                    ? "Añadir a la bolsa"
-                    : "Talla agotada"}
-                </button>
-                <div
-                  style={{
-                    fontSize: "11px",
-                    color: "#667067",
-                    textAlign: "center",
-                  }}
-                >
-                  Envíos seguros a todo Ecuador · Cambios por talla sujetos a
-                  disponibilidad
+              <div className="lb-option-group">
+                <span className="lb-option-label">Talla:</span>
+                <div className="lb-size-grid">
+                  {selectedProduct.sizes.map((size) => {
+                    const variant = selectedProduct.variants.find(
+                      (v) => v.color === modalColor && v.talla === size
+                    );
+                    const hasStock = variant && variant.stock > 0;
+                    return (
+                      <button
+                        key={size}
+                        disabled={!hasStock}
+                        className={`lb-size-btn ${
+                          modalSize === size ? "selected" : ""
+                        }`}
+                        onClick={() => setModalSize(size)}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+
+              <button
+                className="lb-btn-primary"
+                style={{ width: "100%", marginTop: 8 }}
+                disabled={!modalSize}
+                onClick={() =>
+                  addToBag(selectedProduct, modalColor, modalSize)
+                }
+              >
+                Agregar a la Bolsa
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Drawer de Bolsa de Compras (WhatsApp + PayPal) */}
+      {/* BOLSA / CARRITO LATERAL */}
       {bagOpen && (
         <div
           className="lb-drawer-backdrop"
           onClick={() => setBagOpen(false)}
         >
-          <div className="lb-drawer" onClick={(e) => e.stopPropagation()}>
+          <aside className="lb-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="lb-drawer-header">
-              <h3>Bolsa de compras ({bagTotalUnits})</h3>
+              <h3 className="lb-drawer-title">Tu Bolsa ({totalBagCount})</h3>
               <button
-                type="button"
-                onClick={() => setBagOpen(false)}
                 style={{
                   background: "none",
                   border: "none",
-                  fontSize: "18px",
+                  fontSize: 18,
                   cursor: "pointer",
-                  color: "#1a211b",
                 }}
+                onClick={() => setBagOpen(false)}
               >
                 ✕
               </button>
             </div>
 
-            <div className="lb-drawer-items">
-              {checkoutNotice && (
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    background: "#eef2eb",
-                    border: "1px solid #c9d5c0",
-                    color: "#123c26",
-                    fontSize: "12px",
-                    lineHeight: 1.45,
-                  }}
-                >
-                  {checkoutNotice}
-                </div>
-              )}
-
+            <div className="lb-drawer-body">
               {bag.length === 0 ? (
-                <div
+                <p
                   style={{
+                    color: "#888",
+                    fontSize: 13,
                     textAlign: "center",
-                    padding: "48px 16px",
-                    color: "#667067",
-                    fontSize: "13px",
+                    marginTop: 40,
                   }}
                 >
-                  Tu bolsa está vacía. Explora nuestros modelos y elige tu
-                  favorito.
-                </div>
+                  Tu bolsa está vacía. Explora la colección para añadir tus
+                  favoritos.
+                </p>
               ) : (
-                bag.map((item) => (
-                  <div key={item.variantId} className="lb-bag-item">
-                    <div className="lb-bag-thumb">
-                      {item.imageUrl ? (
-                        <img src={item.imageUrl} alt={item.model} />
-                      ) : (
-                        <span>LB</span>
-                      )}
+                <>
+                  {bag.map((item) => (
+                    <div key={item.itemKey} className="lb-bag-item">
+                      <div className="lb-bag-item-info">
+                        <h4>{item.name}</h4>
+                        <p>
+                          Color: {item.color} · Talla: {item.talla}
+                        </p>
+                        <div className="lb-qty-controls">
+                          <button
+                            className="lb-qty-btn"
+                            onClick={() => updateQty(item.itemKey, -1)}
+                          >
+                            -
+                          </button>
+                          <span style={{ fontSize: 12 }}>{item.qty}</span>
+                          <button
+                            className="lb-qty-btn"
+                            onClick={() => updateQty(item.itemKey, 1)}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 500 }}>
+                        ${(item.price * item.qty).toFixed(2)}
+                      </div>
                     </div>
+                  ))}
 
-                    <div>
-                      <div
-                        style={{
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          letterSpacing: "0.08em",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        BODY {item.model}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: "11px",
-                          color: "#667067",
-                          marginTop: "2px",
-                        }}
-                      >
-                        {item.size} · {item.color}
-                      </div>
-                      <div className="lb-qty-box">
-                        <button
-                          type="button"
-                          aria-label="Quitar uno"
-                          onClick={() => updateBagQty(item.variantId, -1)}
-                        >
-                          −
-                        </button>
-                        <span>{item.quantity}</span>
-                        <button
-                          type="button"
-                          aria-label="Sumar uno"
-                          onClick={() => updateBagQty(item.variantId, 1)}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: "13px", fontWeight: 500 }}>
-                      ${(item.price * item.quantity).toFixed(2)}
-                    </div>
-                  </div>
-                ))
+                  <form
+                    id="checkout-form"
+                    className="lb-checkout-form"
+                    onSubmit={handleWhatsAppCheckout}
+                  >
+                    <span
+                      style={{
+                        fontSize: 11,
+                        letterSpacing: "0.14em",
+                        textTransform: "uppercase",
+                        color: "#5c635e",
+                        marginTop: 8,
+                      }}
+                    >
+                      Datos para tu envío
+                    </span>
+                    <input
+                      className="lb-input"
+                      placeholder="Tu nombre completo"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      required
+                    />
+                    <input
+                      className="lb-input"
+                      placeholder="Celular / WhatsApp"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      required
+                    />
+                    <input
+                      className="lb-input"
+                      placeholder="Ciudad (ej. Guayaquil, Quito...)"
+                      value={customerCity}
+                      onChange={(e) => setCustomerCity(e.target.value)}
+                      required
+                    />
+                    <input
+                      className="lb-input"
+                      placeholder="Dirección de entrega"
+                      value={customerAddress}
+                      onChange={(e) => setCustomerAddress(e.target.value)}
+                    />
+                  </form>
+                </>
               )}
             </div>
 
             {bag.length > 0 && (
               <div className="lb-drawer-footer">
-                <div className="lb-checkout-fields">
-                  <input
-                    type="text"
-                    className="lb-checkout-input"
-                    placeholder="Tu nombre"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    style={{ gridColumn: "1 / -1" }}
-                  />
-                  <input
-                    type="tel"
-                    className="lb-checkout-input"
-                    placeholder="WhatsApp / Celular"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    className="lb-checkout-input"
-                    placeholder="Ciudad de envío"
-                    value={customerCity}
-                    onChange={(e) => setCustomerCity(e.target.value)}
-                  />
+                <div className="lb-total-row">
+                  <span>Total estimado</span>
+                  <span>${totalBagAmount.toFixed(2)}</span>
                 </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    fontSize: "14px",
-                    padding: "4px 0",
-                  }}
-                >
-                  <span style={{ letterSpacing: "0.1em", fontSize: "12px" }}>
-                    SUBTOTAL
-                  </span>
-                  <strong>${bagSubtotal.toFixed(2)} USD</strong>
-                </div>
-
                 <button
-                  type="button"
+                  type="submit"
+                  form="checkout-form"
                   className="lb-btn-primary"
-                  disabled={submittingOrder}
-                  onClick={handleOrderWhatsApp}
+                  style={{ width: "100%" }}
+                  disabled={submitting}
                 >
-                  {submittingOrder
-                    ? "Preparando pedido..."
-                    : "Pedir por WhatsApp"}
+                  {submitting
+                    ? "Procesando..."
+                    : "Confirmar Pedido por WhatsApp"}
                 </button>
-
-                <PayPalButtonBox
-                  total={bagSubtotal}
-                  disabled={bag.length === 0}
-                  onSuccess={handlePayPalSuccess}
-                />
               </div>
             )}
-          </div>
+          </aside>
         </div>
       )}
 
-      {/* Footer minimalista con acceso discreto al panel privado */}
+      {/* FOOTER */}
       <footer className="lb-footer">
-        <div className="lb-footer-inner">
-          <MonogramLB size={42} />
-          <div
-            style={{
-              fontFamily: "Cormorant Garamond, Georgia, serif",
-              fontSize: "22px",
-              letterSpacing: "0.18em",
-            }}
-          >
-            LaBODY.EC
-          </div>
-          <div className="lb-footer-links">
-            <a
-              href={`https://wa.me/${STORE_WHATSAPP_NUMBER}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              WhatsApp +593 96 322 3306
-            </a>
-            {onOpenAdmin && (
-              <button type="button" onClick={onOpenAdmin}>
-                Acceso equipo
-              </button>
-            )}
-          </div>
-          <div style={{ fontSize: "11px", opacity: 0.7 }}>
-            © {new Date().getFullYear()} LaBODY.EC · Todos los derechos
-            reservados
-          </div>
+        <div className="lb-footer-brand">LaBODY</div>
+        <p className="lb-footer-text">
+          Esenciales femeninos diseñados para realzar tu silueta · Ecuador
+        </p>
+        <div className="lb-footer-copy">
+          © {new Date().getFullYear()} LaBODY.EC — Todos los derechos reservados
         </div>
       </footer>
     </div>
