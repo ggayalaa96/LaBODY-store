@@ -52,12 +52,10 @@ export default function Store() {
   const [search, setSearch] = useState("");
   const [activeCardColor, setActiveCardColor] = useState({});
 
-  // Quick View Modal
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalColor, setModalColor] = useState("");
   const [modalSize, setModalSize] = useState("");
 
-  // Bag Drawer & Checkout
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState([]);
   const [customerName, setCustomerName] = useState("");
@@ -86,7 +84,6 @@ export default function Store() {
     }
   }
 
-  // Agrupar variantes por modelo
   const products = useMemo(() => {
     const map = new Map();
     items.forEach((row) => {
@@ -230,9 +227,7 @@ export default function Store() {
           estado: "pendiente",
         },
       ]);
-    } catch (_) {
-      // Continuar a WhatsApp incluso si la tabla opcional aún no existe
-    }
+    } catch (_) {}
 
     const lines = bag.map(
       (i) =>
@@ -263,12 +258,10 @@ export default function Store() {
 
   return (
     <div>
-      {/* CINTILLO SUPERIOR */}
       <div className="lb-announcement">
-        Envíos seguros a todo el Ecuador · Compra en línea o vía WhatsApp
+        Envíos a todo Ecuador · Compra en línea o WhatsApp
       </div>
 
-      {/* NAVBAR */}
       <header className="lb-header">
         <div className="lb-header-inner">
           <nav className="lb-nav-links">
@@ -291,11 +284,12 @@ export default function Store() {
               target="_blank"
               rel="noreferrer"
               className="lb-nav-btn"
-              style={{ textDecoration: "none" }}
             >
               Asesoría
             </a>
           </nav>
+
+          <div className="lb-header-left-spacer" />
 
           <div
             className="lb-brand"
@@ -314,7 +308,7 @@ export default function Store() {
               <input
                 type="text"
                 className="lb-search-input"
-                placeholder="Buscar modelo o color..."
+                placeholder="Buscar modelo..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -322,13 +316,39 @@ export default function Store() {
 
             <button className="lb-bag-btn" onClick={() => setBagOpen(true)}>
               <span>Bolsa</span>
-              <span className="lb-bag-count">({totalBagCount})</span>
+              <span>({totalBagCount})</span>
             </button>
           </div>
         </div>
+
+        {/* BARRA SECUNDARIA SOLO EN CELULAR */}
+        <div className="lb-mobile-subnav">
+          <div className="lb-mobile-tabs">
+            <button
+              className={`lb-nav-btn ${activeTab === "ALL" ? "active" : ""}`}
+              onClick={() => setActiveTab("ALL")}
+            >
+              Colección
+            </button>
+            <button
+              className={`lb-nav-btn ${
+                activeTab === "AVAILABLE" ? "active" : ""
+              }`}
+              onClick={() => setActiveTab("AVAILABLE")}
+            >
+              Disponibles
+            </button>
+          </div>
+          <input
+            type="text"
+            className="lb-mobile-search"
+            placeholder="Buscar modelo..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </header>
 
-      {/* PORTADA EDITORIAL LIMPIA */}
       <section className="lb-hero">
         <div className="lb-hero-inner">
           <span className="lb-hero-eyebrow">Colección Essentials · Ecuador</span>
@@ -336,9 +356,8 @@ export default function Store() {
             La silueta perfecta, <em>diseñada para ti</em>
           </h1>
           <p className="lb-hero-sub">
-            Cortes limpios, telas suaves de doble forro y tonos atemporales que
-            estilizan sin marcar. Explora cada modelo, elige tu talla y pídelo en
-            segundos.
+            Cortes limpios y telas suaves de doble forro que estilizan sin
+            marcar. Elige tu modelo y pídelo en segundos.
           </p>
           <div className="lb-hero-cta-group">
             <button
@@ -349,7 +368,7 @@ export default function Store() {
                   ?.scrollIntoView({ behavior: "smooth" })
               }
             >
-              Explorar Colección
+              Ver Catálogo
             </button>
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}`}
@@ -357,28 +376,26 @@ export default function Store() {
               rel="noreferrer"
               className="lb-btn-outline"
             >
-              Atención por WhatsApp
+              WhatsApp Directo
             </a>
           </div>
         </div>
       </section>
 
-      {/* CINTA DE CONFIANZA */}
       <div className="lb-trust-strip">
         <div className="lb-trust-inner">
           <span>✦ Tejido suave de alta elasticidad</span>
-          <span>✦ Stock actualizado en tiempo real</span>
+          <span>✦ Stock en tiempo real</span>
           <span>✦ Envíos 24–48h a todo el país</span>
         </div>
       </div>
 
-      {/* CATÁLOGO */}
       <main id="catalogo" className="lb-catalog-section">
         <div className="lb-catalog-header">
           <div>
             <h2 className="lb-section-title">Nuestros Modelos</h2>
             <p className="lb-section-meta">
-              {filteredProducts.length} diseños disponibles en colección
+              {filteredProducts.length} diseños disponibles
             </p>
           </div>
 
@@ -399,7 +416,7 @@ export default function Store() {
         </div>
 
         {loading ? (
-          <p style={{ textAlign: "center", padding: "60px 0", color: "#888" }}>
+          <p style={{ textAlign: "center", padding: "40px 0", color: "#888" }}>
             Cargando colección...
           </p>
         ) : (
@@ -457,7 +474,7 @@ export default function Store() {
                           openProductModal(product);
                         }}
                       >
-                        Elegir Talla y Color
+                        Elegir Talla
                       </button>
                     )}
                   </div>
@@ -501,7 +518,6 @@ export default function Store() {
         )}
       </main>
 
-      {/* MODAL DETALLE DE PRODUCTO */}
       {selectedProduct && (
         <div
           className="lb-backdrop"
@@ -552,8 +568,7 @@ export default function Store() {
               </div>
               <p className="lb-modal-desc">
                 Confeccionado en tejido suave de alta recuperación que se adapta
-                con naturalidad a tu silueta. Ideal para usar solo o como base
-                de cualquier look.
+                con naturalidad a tu silueta.
               </p>
 
               <div className="lb-option-group">
@@ -618,7 +633,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* BOLSA / CARRITO LATERAL */}
       {bagOpen && (
         <div
           className="lb-drawer-backdrop"
@@ -755,7 +769,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* FOOTER */}
       <footer className="lb-footer">
         <div className="lb-footer-brand">LaBODY</div>
         <p className="lb-footer-text">
