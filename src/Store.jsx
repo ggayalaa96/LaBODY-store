@@ -5,7 +5,6 @@ import "./Store.css";
 const WHATSAPP_NUMBER = "593963223306";
 const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
-// Orden oficial de modelos de tu inventario (App-v12.jsx)
 const MODEL_PRIORITY = [
   "DUA",
   "SARA",
@@ -17,6 +16,40 @@ const MODEL_PRIORITY = [
   "LOLA",
   "MONI",
 ];
+
+const NON_MODEL_WORDS = new Set([
+  "BODY",
+  "BODYS",
+  "BLUSA",
+  "BLUSAS",
+  "ROPA",
+  "CALZADO",
+  "ACCESORIOS",
+  "PRENDA",
+  "NEGRO",
+  "BLANCO",
+  "AMARILLO",
+  "ROJO",
+  "AZUL",
+  "VERDE",
+  "ROSADO",
+  "MORADO",
+  "PURPURA",
+  "PÚRPURA",
+  "CELESTE",
+  "CAFE",
+  "CAFÉ",
+  "CAFE OSCURO",
+  "CAFÉ OSCURO",
+  "BEIGE",
+  "GRIS",
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+]);
 
 const SIZE_PRIORITY = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "UNICA", "ÚNICA"];
 
@@ -55,6 +88,7 @@ const COLOR_MAP = {
   morado: "#593e67",
   purpura: "#593e67",
   púrpura: "#593e67",
+  "gris oscuro": "#5b5e61",
   gris: "#8e9194",
 };
 
@@ -65,6 +99,45 @@ function resolveColorHex(colorName = "") {
     if (key.includes(k)) return hex;
   }
   return "#d4c8b8";
+}
+
+function isKnownGarmentWord(val) {
+  const upper = String(val || "").trim().replace(/\s+/g, " ").toUpperCase();
+  return ["BODY", "BODYS", "BLUSA", "BLUSAS", "ROPA", "CALZADO", "ACCESORIOS", "PRENDA"].includes(upper);
+}
+
+function isValidModelName(val) {
+  const upper = String(val || "").trim().replace(/\s+/g, " ").toUpperCase();
+  if (!upper || upper.length < 2) return false;
+  if (NON_MODEL_WORDS.has(upper)) return false;
+  if (/^\d+(\.\d+)?$/.test(upper)) return false;
+  return true;
+}
+
+function resolveModelAndGarment(r) {
+  const rawModel = String(r.model ?? r.modelo ?? "").trim().replace(/\s+/g, " ");
+  const rawName = String(r.name || "").trim().replace(/\s+/g, " ");
+
+  const modelIsGarment = isKnownGarmentWord(rawModel);
+  const nameIsGarment = isKnownGarmentWord(rawName);
+  const nameIsValidModel = isValidModelName(rawName);
+  const modelIsValidModel = isValidModelName(rawModel);
+
+  let model = "";
+  let garment = "";
+
+  if (modelIsValidModel && !modelIsGarment) {
+    model = rawModel.toUpperCase();
+    garment = nameIsGarment ? rawName : "Body";
+  } else if (nameIsValidModel && !nameIsGarment) {
+    model = rawName.toUpperCase();
+    garment = modelIsGarment ? rawModel : "Body";
+  } else {
+    model = (rawModel || rawName || "BODY").toUpperCase();
+    garment = "Body";
+  }
+
+  return { model, garment };
 }
 
 function getModelRank(modelName) {
@@ -89,12 +162,10 @@ export default function Store() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeCardColor, setActiveCardColor] = useState({});
 
-  // Modal de selección de talla y color
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalColor, setModalColor] = useState("");
   const [modalSize, setModalSize] = useState("");
 
-  // Bolsa de compras
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState([]);
   const [customerName, setCustomerName] = useState("");
@@ -110,40 +181,34 @@ export default function Store() {
   async function fetchRealInventory() {
     setLoading(true);
     try {
-      // Consulta directa a tu tabla real 'products' (con fallback a 'public_catalog')
-      let { data, error } = await supabase
-        .from("products")
+      const { data, error } = await supabase
+        .from("public_catalog")
         .select("*")
         .order("id", { ascending: false });
 
-      if (error || !data || data.length === 0) {
-        const pub = await supabase.from("public_catalog").select("*");
-        if (pub.data && pub.data.length > 0) {
-          data = pub.data;
-        }
+      if (!error && data && data.length > 0) {
+        setRows(data);
+      } else {
+        const fallback = await supabase
+          .from("products")
+          .select("id, name, model, category, size, color, stock, price")
+          .order("id", { ascending: false });
+        setRows(fallback.data || []);
       }
-
-      setRows(data || []);
     } catch (err) {
-      console.error("Error leyendo inventario:", err);
+      console.error("Error leyendo catálogo:", err);
     } finally {
       setLoading(false);
     }
   }
 
-  // Agrupación exacta usando las columnas reales de App-v12.jsx: model, name, size, color, stock, price
   const products = useMemo(() => {
     const map = new Map();
 
     rows.forEach((r) => {
-      const modelName = String(r.model || r.modelo || r.name || "BODY")
-        .trim()
-        .toUpperCase();
-      const garmentType = String(r.name || "Body").trim();
+      const { model: modelName, garment: garmentType } = resolveModelAndGarment(r);
       const color = String(r.color || "Único").trim();
-      const size = String(r.size || r.talla || "M")
-        .trim()
-        .toUpperCase();
+      const size = String(r.size || r.talla || "M").trim().toUpperCase();
       const stock = Number(r.stock) || 0;
       const price = Number(r.price) || 0;
       const photo = r.image_url || r.foto_url || "";
@@ -153,10 +218,7 @@ export default function Store() {
           key: modelName,
           model: modelName,
           garment: garmentType,
-          displayName:
-            garmentType.toLowerCase() === modelName.toLowerCase()
-              ? `BODY ${modelName}`
-              : `${garmentType.toUpperCase()} ${modelName}`,
+          displayName: `${garmentType.toUpperCase()} ${modelName}`,
           price,
           totalStock: 0,
           variants: [],
@@ -298,7 +360,6 @@ export default function Store() {
     if (bag.length === 0) return;
     setSubmitting(true);
 
-    // Guarda el pedido directamente en tu tabla real 'orders' de tu sistema de inventario
     try {
       const orderDetail = bag
         .map((i) => `${i.model} (${i.size} · ${i.color}) x${i.qty}`)
@@ -320,9 +381,7 @@ export default function Store() {
             : "Pedido desde tienda web",
         },
       ]);
-    } catch (_) {
-      // Si RLS bloquea inserción anónima en orders, igual abre WhatsApp sin interrumpir al cliente
-    }
+    } catch (_) {}
 
     const lines = bag.map(
       (i) =>
@@ -358,13 +417,11 @@ export default function Store() {
 
   return (
     <div>
-      {/* CINTILLO SUPERIOR */}
       <div className="lb-announcement">
         <strong>Envíos a todo el Ecuador</strong> · Compra en línea o vía
         WhatsApp
       </div>
 
-      {/* HEADER */}
       <header className="lb-header">
         <div className="lb-header-inner">
           <nav className="lb-nav-links">
@@ -464,7 +521,6 @@ export default function Store() {
         )}
       </header>
 
-      {/* PORTADA DIVIDIDA LIMPIA */}
       <section className="lb-split-hero">
         <div className="lb-split-hero-inner">
           <div className="lb-hero-copy">
@@ -498,7 +554,6 @@ export default function Store() {
         </div>
       </section>
 
-      {/* CATÁLOGO CON TUS MODELOS REALES */}
       <main id="catalogo" className="lb-catalog-section">
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">NUESTROS MODELOS</h2>
@@ -650,7 +705,6 @@ export default function Store() {
         )}
       </main>
 
-      {/* MODAL DE SELECCIÓN DE COLOR Y TALLA REAL */}
       {selectedProduct && (
         <div
           className="lb-backdrop"
@@ -781,7 +835,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* BOLSA DE COMPRAS LATERAL */}
       {bagOpen && (
         <div
           className="lb-drawer-backdrop"
@@ -919,7 +972,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* MENÚ MÓVIL */}
       {mobileMenuOpen && (
         <div
           className="lb-drawer-backdrop"
@@ -958,7 +1010,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* FOOTER */}
       <footer className="lb-footer">
         <div className="lb-footer-brand">LaBODY</div>
         <div className="lb-footer-copy">
