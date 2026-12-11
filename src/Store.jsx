@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import "./Store.css";
 
@@ -101,6 +101,16 @@ function resolveColorHex(colorName = "") {
   return "#d4c8b8";
 }
 
+function hexToRgb(hex) {
+  const clean = hex.replace("#", "");
+  const num = parseInt(clean, 16);
+  return {
+    r: (num >> 16) & 255,
+    g: (num >> 8) & 255,
+    b: num & 255,
+  };
+}
+
 function isKnownGarmentWord(val) {
   const upper = String(val || "").trim().replace(/\s+/g, " ").toUpperCase();
   return ["BODY", "BODYS", "BLUSA", "BLUSAS", "ROPA", "CALZADO", "ACCESORIOS", "PRENDA"].includes(upper);
@@ -150,6 +160,176 @@ function getSizeRank(sizeName) {
   const upper = String(sizeName || "").trim().toUpperCase();
   const idx = SIZE_PRIORITY.indexOf(upper);
   return idx !== -1 ? idx : SIZE_PRIORITY.length;
+}
+
+/**
+ * Componente inteligente:
+ * - Si el color tiene su propia foto subida, la muestra tal cual.
+ * - Si solo subiste 1 foto base del modelo, tiñe automáticamente la prenda al color elegido
+ *   protegiendo el tono de piel de la modelo y el fondo claro.
+ */
+function DynamicGarmentPhoto({
+  exactPhoto,
+  basePhoto,
+  targetHex,
+  alt,
+  className,
+  style,
+}) {
+  const canvasRef = useRef(null);
+  const [fallbackToImg, setFallbackToImg] = useState(false);
+
+  const shouldRecolor = !exactPhoto && Boolean(basePhoto);
+
+  useEffect(() => {
+    setFallbackToImg(false);
+  }, [basePhoto, targetHex, exactPhoto]);
+
+  useEffect(() => {
+    if (!shouldRecolor || !canvasRef.current) return;
+
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    img.onload = () => {
+      if (cancelled || !canvasRef.current) return;
+      try {
+        const canvas = canvasRef.current;
+        const maxSide = 720;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const data = imageData.data;
+        const target = hexToRgb(targetHex);
+
+        // Detectar color de fondo en las esquinas superiores para no teñir la pared
+        const corners = [
+          0,
+          (w - 1) * 4,
+          Math.floor(h * 0.15) * w * 4,
+          (Math.floor(h * 0.15) * w + (w - 1)) * 4,
+        ];
+        let bgR = 0,
+          bgG = 0,
+          bgB = 0;
+        corners.forEach((idx) => {
+          bgR += data[idx];
+          bgG += data[idx + 1];
+          bgB += data[idx + 2];
+        });
+        bgR /= corners.length;
+        bgG /= corners.length;
+        bgB /= corners.length;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+
+          // 1. Proteger fondo (cercano al color de las esquinas o blanco puro de estudio)
+          const distBg =
+            Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+          if (distBg < 36 || (r > 242 && g > 242 && b > 242)) {
+            continue;
+          }
+
+          // 2. Proteger tonos de piel (espacio YCbCr) para mantener natural a la modelo
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+          const isSkin =
+            cr >= 133 &&
+            cr <= 178 &&
+            cb >= 77 &&
+            cb <= 128 &&
+            r > g &&
+            r > b &&
+            r - g > 12;
+
+          if (isSkin) {
+            continue;
+          }
+
+          // 3. Proteger cabello muy oscuro / sombras profundas
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          if (lum < 0.14) {
+            continue;
+          }
+
+          // 4. Aplicar tinte textil conservando luces, pliegues y textura de la tela
+          const shade = Math.min(1.18, lum / 0.84);
+          const blend = 0.88;
+
+          const newR = target.r * shade;
+          const newG = target.g * shade;
+          const newB = target.b * shade;
+
+          data[i] = Math.min(255, Math.round(r * (1 - blend) + newR * blend));
+          data[i + 1] = Math.min(255, Math.round(g * (1 - blend) + newG * blend));
+          data[i + 2] = Math.min(255, Math.round(b * (1 - blend) + newB * blend));
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+      } catch (err) {
+        console.warn("Usando foto base sin tinte:", err);
+        if (!cancelled) setFallbackToImg(true);
+      }
+    };
+
+    img.onerror = () => {
+      if (!cancelled) setFallbackToImg(true);
+    };
+
+    img.src = basePhoto;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [basePhoto, targetHex, shouldRecolor]);
+
+  if (exactPhoto) {
+    return (
+      <img
+        src={exactPhoto}
+        alt={alt}
+        className={className}
+        style={style}
+        loading="lazy"
+      />
+    );
+  }
+
+  if (basePhoto && !fallbackToImg) {
+    return (
+      <canvas
+        ref={canvasRef}
+        aria-label={alt}
+        className={className}
+        style={style}
+      />
+    );
+  }
+
+  if (basePhoto) {
+    return (
+      <img
+        src={basePhoto}
+        alt={alt}
+        className={className}
+        style={style}
+        loading="lazy"
+      />
+    );
+  }
+
+  return null;
 }
 
 export default function Store() {
@@ -216,7 +396,6 @@ export default function Store() {
     }
   }
 
-  // Agrupa todos los colores y tallas dentro de un único producto por modelo
   const products = useMemo(() => {
     const map = new Map();
 
@@ -333,8 +512,8 @@ export default function Store() {
     }
 
     const itemKey = `${product.key}-${color}-${size}`;
-    const itemPhoto =
-      variant?.photo || product.photosByColor[color] || product.defaultPhoto || "";
+    const exactPhoto = variant?.photo || product.photosByColor[color] || "";
+    const basePhoto = product.defaultPhoto || "";
     const itemPrice =
       variant?.price || product.priceByColor[color] || product.basePrice;
 
@@ -363,7 +542,8 @@ export default function Store() {
           displayName: product.displayName,
           color,
           size,
-          photo: itemPhoto,
+          exactPhoto,
+          basePhoto,
           price: itemPrice,
           maxStock,
           qty: 1,
@@ -651,7 +831,9 @@ export default function Store() {
             {filteredProducts.map((product) => {
               const currentColor =
                 activeCardColor[product.key] || product.colors[0] || "";
-              const colorPhoto = product.photosByColor[currentColor] || "";
+              const exactPhoto = product.photosByColor[currentColor] || "";
+              const basePhoto = product.defaultPhoto || "";
+              const hasAnyPhoto = Boolean(exactPhoto || basePhoto);
               const hex = resolveColorHex(currentColor);
               const colorStock = product.stockByColor[currentColor] || 0;
               const colorPrice =
@@ -676,13 +858,14 @@ export default function Store() {
                       <span className="lb-stock-tag">En Stock</span>
                     )}
 
-                    {colorPhoto ? (
-                      <img
+                    {hasAnyPhoto ? (
+                      <DynamicGarmentPhoto
                         key={`${product.key}-${currentColor}`}
-                        src={colorPhoto}
+                        exactPhoto={exactPhoto}
+                        basePhoto={basePhoto}
+                        targetHex={hex}
                         alt={`${product.displayName} ${currentColor}`}
                         className="lb-card-img lb-photo-fade"
-                        loading="lazy"
                       />
                     ) : (
                       <div className="lb-garment-stage">
@@ -789,10 +972,13 @@ export default function Store() {
             </button>
 
             <div className="lb-modal-media">
-              {selectedProduct.photosByColor[modalColor] ? (
-                <img
+              {selectedProduct.photosByColor[modalColor] ||
+              selectedProduct.defaultPhoto ? (
+                <DynamicGarmentPhoto
                   key={`modal-${selectedProduct.key}-${modalColor}`}
-                  src={selectedProduct.photosByColor[modalColor]}
+                  exactPhoto={selectedProduct.photosByColor[modalColor] || ""}
+                  basePhoto={selectedProduct.defaultPhoto || ""}
+                  targetHex={resolveColorHex(modalColor)}
                   alt={`${selectedProduct.displayName} ${modalColor}`}
                   className="lb-photo-fade"
                 />
@@ -954,9 +1140,11 @@ export default function Store() {
                 <>
                   {bag.map((item) => (
                     <div key={item.itemKey} className="lb-bag-item">
-                      {item.photo ? (
-                        <img
-                          src={item.photo}
+                      {item.exactPhoto || item.basePhoto ? (
+                        <DynamicGarmentPhoto
+                          exactPhoto={item.exactPhoto}
+                          basePhoto={item.basePhoto}
+                          targetHex={resolveColorHex(item.color)}
                           alt={item.displayName}
                           style={{
                             width: 46,
@@ -1075,41 +1263,3 @@ export default function Store() {
           <div
             className="lb-mobile-drawer"
             onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ fontFamily: "var(--serif)", fontSize: 22 }}>
-                LaBODY
-              </span>
-              <button
-                style={{ background: "none", border: "none", fontSize: 18 }}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                ✕
-              </button>
-            </div>
-            {["COLECCIÓN", "DISPONIBLES"].map((tab) => (
-              <button
-                key={tab}
-                className="lb-nav-btn"
-                style={{ textAlign: "left", fontSize: 13, padding: "8px 0" }}
-                onClick={() => {
-                  setActiveNav(tab);
-                  setMobileMenuOpen(false);
-                }}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <footer className="lb-footer">
-        <div className="lb-footer-brand">LaBODY</div>
-        <div className="lb-footer-copy">
-          © {new Date().getFullYear()} LaBODY.EC · Envíos a todo el Ecuador
-        </div>
-      </footer>
-    </div>
-  );
-}
