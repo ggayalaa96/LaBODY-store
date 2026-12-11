@@ -178,7 +178,6 @@ export default function Store() {
   useEffect(() => {
     fetchRealInventory();
 
-    // Escucha cambios en vivo desde tu panel administrativo labody-ec
     const channel = supabase
       .channel("labody-store-live")
       .on(
@@ -217,6 +216,7 @@ export default function Store() {
     }
   }
 
+  // Agrupa todos los colores y tallas dentro de un único producto por modelo
   const products = useMemo(() => {
     const map = new Map();
 
@@ -226,7 +226,7 @@ export default function Store() {
       const size = String(r.size || r.talla || "M").trim().toUpperCase();
       const stock = Number(r.stock) || 0;
       const price = Number(r.price) || 0;
-      const photo = r.image_url || r.foto_url || "";
+      const photo = String(r.image_url || r.foto_url || "").trim();
 
       if (!map.has(modelName)) {
         map.set(modelName, {
@@ -234,21 +234,29 @@ export default function Store() {
           model: modelName,
           garment: garmentType,
           displayName: `${garmentType.toUpperCase()} ${modelName}`,
-          price,
+          basePrice: price,
           totalStock: 0,
           variants: [],
           colorsSet: new Set(),
           sizesSet: new Set(),
           photosByColor: {},
+          priceByColor: {},
+          stockByColor: {},
           defaultPhoto: photo,
         });
       }
 
       const group = map.get(modelName);
       group.totalStock += stock;
-      if (price > 0) group.price = price;
+      if (price > 0 && group.basePrice === 0) group.basePrice = price;
       group.colorsSet.add(color);
       group.sizesSet.add(size);
+
+      group.stockByColor[color] = (group.stockByColor[color] || 0) + stock;
+      if (price > 0) {
+        group.priceByColor[color] = price;
+      }
+
       if (photo) {
         group.photosByColor[color] = photo;
         if (!group.defaultPhoto) group.defaultPhoto = photo;
@@ -261,7 +269,7 @@ export default function Store() {
         color,
         size,
         stock,
-        price,
+        price: price || group.basePrice,
         photo,
       });
     });
@@ -325,6 +333,11 @@ export default function Store() {
     }
 
     const itemKey = `${product.key}-${color}-${size}`;
+    const itemPhoto =
+      variant?.photo || product.photosByColor[color] || product.defaultPhoto || "";
+    const itemPrice =
+      variant?.price || product.priceByColor[color] || product.basePrice;
+
     setFeedbackMsg("");
 
     setBag((prev) => {
@@ -350,7 +363,8 @@ export default function Store() {
           displayName: product.displayName,
           color,
           size,
-          price: variant?.price || product.price,
+          photo: itemPhoto,
+          price: itemPrice,
           maxStock,
           qty: 1,
         },
@@ -387,7 +401,6 @@ export default function Store() {
     setSubmitting(true);
     setFeedbackMsg("");
 
-    // Formato compatible con labody-ec: "DUA · Body (M · Amarillo) x1"
     const itemsPayload = bag.map((i) => ({
       product_id: i.productId,
       qty: i.qty,
@@ -451,6 +464,18 @@ export default function Store() {
       setSubmitting(false);
     }
   }
+
+  const modalActiveVariant = selectedProduct
+    ? selectedProduct.variants.find(
+        (v) => v.color === modalColor && v.size === modalSize
+      )
+    : null;
+
+  const modalActivePrice = selectedProduct
+    ? modalActiveVariant?.price ||
+      selectedProduct.priceByColor[modalColor] ||
+      selectedProduct.basePrice
+    : 0;
 
   return (
     <div>
@@ -626,9 +651,11 @@ export default function Store() {
             {filteredProducts.map((product) => {
               const currentColor =
                 activeCardColor[product.key] || product.colors[0] || "";
-              const realPhoto =
-                product.photosByColor[currentColor] || product.defaultPhoto;
+              const colorPhoto = product.photosByColor[currentColor] || "";
               const hex = resolveColorHex(currentColor);
+              const colorStock = product.stockByColor[currentColor] || 0;
+              const colorPrice =
+                product.priceByColor[currentColor] || product.basePrice;
 
               const availableSizesForColor = product.sizes.filter((sz) =>
                 product.variants.some(
@@ -643,17 +670,18 @@ export default function Store() {
                   onClick={() => openProductModal(product)}
                 >
                   <div className="lb-card-media">
-                    {product.totalStock <= 0 ? (
+                    {colorStock <= 0 ? (
                       <span className="lb-stock-tag out">Agotado</span>
                     ) : (
                       <span className="lb-stock-tag">En Stock</span>
                     )}
 
-                    {realPhoto ? (
+                    {colorPhoto ? (
                       <img
-                        src={realPhoto}
-                        alt={product.displayName}
-                        className="lb-card-img"
+                        key={`${product.key}-${currentColor}`}
+                        src={colorPhoto}
+                        alt={`${product.displayName} ${currentColor}`}
+                        className="lb-card-img lb-photo-fade"
                         loading="lazy"
                       />
                     ) : (
@@ -676,7 +704,7 @@ export default function Store() {
                       </div>
                     )}
 
-                    {product.totalStock > 0 && (
+                    {colorStock > 0 && (
                       <div
                         className="lb-card-overlay-actions"
                         onClick={(e) => e.stopPropagation()}
@@ -714,7 +742,9 @@ export default function Store() {
                     {product.colors.map((c) => (
                       <button
                         key={c}
+                        type="button"
                         title={c}
+                        aria-label={`Color ${c}`}
                         className={`lb-swatch ${
                           currentColor === c ? "active" : ""
                         }`}
@@ -730,7 +760,7 @@ export default function Store() {
                   </div>
 
                   <div className="lb-card-price">
-                    ${product.price.toFixed(2)}
+                    ${colorPrice.toFixed(2)}
                   </div>
                   <div className="lb-card-sizes">
                     Tallas:{" "}
@@ -759,14 +789,12 @@ export default function Store() {
             </button>
 
             <div className="lb-modal-media">
-              {selectedProduct.photosByColor[modalColor] ||
-              selectedProduct.defaultPhoto ? (
+              {selectedProduct.photosByColor[modalColor] ? (
                 <img
-                  src={
-                    selectedProduct.photosByColor[modalColor] ||
-                    selectedProduct.defaultPhoto
-                  }
-                  alt={selectedProduct.displayName}
+                  key={`modal-${selectedProduct.key}-${modalColor}`}
+                  src={selectedProduct.photosByColor[modalColor]}
+                  alt={`${selectedProduct.displayName} ${modalColor}`}
+                  className="lb-photo-fade"
                 />
               ) : (
                 <div className="lb-garment-stage">
@@ -796,7 +824,7 @@ export default function Store() {
             <div className="lb-modal-body">
               <h3 className="lb-modal-title">{selectedProduct.displayName}</h3>
               <div className="lb-modal-price">
-                ${selectedProduct.price.toFixed(2)}
+                ${modalActivePrice.toFixed(2)}
               </div>
 
               <div className="lb-modal-meta">
@@ -806,7 +834,9 @@ export default function Store() {
                 {selectedProduct.colors.map((c) => (
                   <button
                     key={c}
+                    type="button"
                     title={c}
+                    aria-label={`Color ${c}`}
                     className={`lb-swatch ${
                       modalColor === c ? "active" : ""
                     }`}
@@ -820,7 +850,9 @@ export default function Store() {
                       const firstAvail = selectedProduct.variants.find(
                         (v) => v.color === c && v.stock > 0
                       );
-                      if (firstAvail) setModalSize(firstAvail.size);
+                      setModalSize(
+                        firstAvail?.size || selectedProduct.sizes[0] || "M"
+                      );
                     }}
                   />
                 ))}
@@ -851,11 +883,16 @@ export default function Store() {
               <div className="lb-modal-cta-stack">
                 <button
                   className="lb-btn-whatsapp"
+                  disabled={
+                    !modalActiveVariant || (modalActiveVariant.stock || 0) <= 0
+                  }
                   onClick={() =>
                     addItemToBag(selectedProduct, modalColor, modalSize)
                   }
                 >
-                  AGREGAR A MI BOLSA
+                  {modalActiveVariant && modalActiveVariant.stock > 0
+                    ? "AGREGAR A MI BOLSA"
+                    : "AGOTADO EN ESTE COLOR / TALLA"}
                 </button>
               </div>
             </div>
@@ -917,20 +954,33 @@ export default function Store() {
                 <>
                   {bag.map((item) => (
                     <div key={item.itemKey} className="lb-bag-item">
-                      <div className="lb-bag-swatch-box">
-                        <span
+                      {item.photo ? (
+                        <img
+                          src={item.photo}
+                          alt={item.displayName}
                           style={{
-                            width: 18,
-                            height: 18,
-                            borderRadius: "50%",
-                            backgroundColor: resolveColorHex(item.color),
-                            border: "1px solid rgba(0,0,0,0.2)",
+                            width: 46,
+                            height: 58,
+                            objectFit: "cover",
+                            border: "1px solid var(--border-light)",
                           }}
                         />
-                        <span style={{ fontSize: 8, fontWeight: 600 }}>
-                          {item.model}
-                        </span>
-                      </div>
+                      ) : (
+                        <div className="lb-bag-swatch-box">
+                          <span
+                            style={{
+                              width: 18,
+                              height: 18,
+                              borderRadius: "50%",
+                              backgroundColor: resolveColorHex(item.color),
+                              border: "1px solid rgba(0,0,0,0.2)",
+                            }}
+                          />
+                          <span style={{ fontSize: 8, fontWeight: 600 }}>
+                            {item.model}
+                          </span>
+                        </div>
+                      )}
 
                       <div className="lb-bag-item-info">
                         <h4>{item.displayName}</h4>
