@@ -855,82 +855,10 @@ html, body, #root {
   color: var(--ink-muted);
 }
 
-/* --- RESPONSIVE MOBILE --- */
-@media (max-width: 1024px) {
-  .lb-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
+/* ============================================================================
+   RESPONSIVE DESKTOP, TABLET Y CELULAR + TRANSICIONES DE FOTOGRAFÍA
+   ============================================================================ */
 
-@media (max-width: 768px) {
-  .lb-announcement {
-    font-size: 10px;
-    padding: 6px 10px;
-  }
-
-  .lb-header-inner {
-    padding: 12px 18px;
-  }
-
-  .lb-nav-links,
-  .lb-brand-desktop,
-  .lb-heart-desktop {
-    display: none;
-  }
-
-  .lb-mobile-menu-btn,
-  .lb-brand-mobile-lb {
-    display: flex;
-  }
-
-  .lb-split-hero-inner {
-    grid-template-columns: 1fr;
-    min-height: auto;
-    padding: 28px 20px;
-  }
-
-  .lb-hero-copy {
-    padding: 0;
-    text-align: center;
-  }
-
-  .lb-hero-title {
-    font-size: 28px;
-    margin: 0 auto 10px;
-  }
-
-  .lb-hero-subtitle {
-    font-size: 12.5px;
-    margin-bottom: 18px;
-  }
-
-  .lb-hero-monogram-panel {
-    display: none;
-  }
-
-  .lb-catalog-section {
-    padding: 28px 16px 60px;
-  }
-
-  .lb-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 22px 14px;
-  }
-
-  .lb-card-overlay-actions {
-    display: none;
-  }
-
-  .lb-modal {
-    grid-template-columns: 1fr;
-  }
-
-  .lb-modal-media {
-    min-height: 250px;
-  }
-}
-
-/* --- TRANSICIONES Y SWATCH ACTIVO POR COLOR --- */
 @keyframes lbFadePhoto {
   from {
     opacity: 0.45;
@@ -951,7 +879,201 @@ html, body, #root {
 }
 
 .lb-swatch.active {
-  transform: scale(1.12);
+  transform: scale(1.14);
   outline: 1.5px solid var(--brand-olive);
   outline-offset: 2px;
+}
+
+/* --- MONITORES GRANDES Y COMPUTADORA (DESKTOP > 1024px) --- */
+@media (min-width: 1025px) {
+  .lb-split-hero-inner {
+    min-height: 410px;
+  }
+
+  .lb-hero-monogram-panel {
+    min-height: 410px;
+  }
+
+  .lb-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 36px 26px;
+  }
+
+  .lb-card-media {
+    aspect-ratio: 3 / 4;
+  }
+
+  .lb-modal {
+    max-width: 920px;
+    grid-template-columns: 1.05fr 0.95fr;
+  }
+
+  .lb-modal-media {
+    min-height: 520px;
+    max-height: 82vh;
+  }
+
+  .lb-modal-body {
+    padding: 44px 40px;
+  }
+}
+
+/* --- LAPTOPS COMPACTAS Y TABLETS HORIZONTALES (769px - 1024px) --- */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .lb-header-inner {
+    padding: 14px 28px;
+  }
+
+  .lb-split-hero-inner {
+    padding: 0 28px;
+    min-height: 320px;
+  }
+
+  .lb-hero-monogram-panel {
+    min-height: 320px;
+  }
+
+  .lb-catalog-section {
+    padding: 38px 28px 70px;
+  }
+
+  .lb-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px 18px;
+  }
+
+  .lb-modal {
+    max-width: 720px;
+  }
+}
+
+/* --- CELULARES (MOBILE <= 768px) --- */
+@media (max-width: 768px) {
+  .lb-announcement {
+    font-size: 10px;
+    padding: 6px 10px;
+  }
+
+  .lb-header-inner {
+    padding: 12px 16px;
+  }
+
+  .lb-nav-links,
+  .lb-brand-desktop,
+  .lb-heart-desktop {
+    display: none;
+  }
+
+  .lb-mobile-menu-btn,
+  .lb-brand-mobile-lb {
+    display: flex;
+  }
+
+  .lb-search-drawer {
+    padding: 10px 16px;
+  }
+
+  .lb-split-hero-inner {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    padding: 28px 18px;
+  }
+
+  .lb-hero-copy {
+    padding: 0;
+    text-align: center;
+  }
+
+  .lb-hero-title {
+    font-size: 26px;
+    margin: 0 auto 10px;
+  }
+
+  .lb-hero-subtitle {
+    font-size: 12.5px;
+    margin-bottom: 18px;
+  }
+
+  .lb-hero-copy .lb-btn-whatsapp {
+    margin: 0 auto;
+  }
+
+  .lb-hero-monogram-panel {
+    display: none;
+  }
+
+  .lb-catalog-section {
+    padding: 28px 14px 60px;
+  }
+
+  .lb-section-title {
+    font-size: 23px;
+  }
+
+  .lb-size-filter-bar {
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+
+  .lb-filter-pill {
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  .lb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 12px;
+  }
+
+  /* En pantallas táctiles ocultamos el hover flotante y dejamos el toque directo al modal */
+  .lb-card-overlay-actions {
+    display: none;
+  }
+
+  .lb-swatch {
+    width: 17px;
+    height: 17px;
+  }
+
+  .lb-modal {
+    grid-template-columns: 1fr;
+    max-height: 92vh;
+    border-radius: 0;
+  }
+
+  .lb-modal-media {
+    min-height: 300px;
+    max-height: 48vh;
+  }
+
+  .lb-modal-media img {
+    object-position: center top;
+  }
+
+  .lb-modal-body {
+    padding: 22px 18px 28px;
+  }
+
+  .lb-modal-title {
+    font-size: 25px;
+  }
+
+  .lb-drawer {
+    max-width: 100%;
+  }
+}
+
+/* --- CELULARES MUY COMPACTOS (<= 380px) --- */
+@media (max-width: 380px) {
+  .lb-grid {
+    gap: 18px 10px;
+  }
+
+  .lb-card-name-line {
+    font-size: 10.5px;
+  }
+
+  .lb-stage-model {
+    font-size: 26px;
+  }
 }
