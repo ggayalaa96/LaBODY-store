@@ -173,13 +173,28 @@ export default function Store() {
   const [customerCity, setCustomerCity] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState("");
 
   useEffect(() => {
     fetchRealInventory();
+
+    // Escucha cambios en vivo desde tu panel administrativo labody-ec
+    const channel = supabase
+      .channel("labody-store-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products" },
+        () => fetchRealInventory(true)
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
-  async function fetchRealInventory() {
-    setLoading(true);
+  async function fetchRealInventory(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const { data, error } = await supabase
         .from("public_catalog")
@@ -191,14 +206,14 @@ export default function Store() {
       } else {
         const fallback = await supabase
           .from("products")
-          .select("id, name, model, category, size, color, stock, price")
+          .select("id, name, model, category, size, color, stock, price, image_url")
           .order("id", { ascending: false });
         setRows(fallback.data || []);
       }
     } catch (err) {
       console.error("Error leyendo catálogo:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -303,13 +318,26 @@ export default function Store() {
       product.variants.find((v) => v.color === color) ||
       product.variants[0];
 
+    const maxStock = variant?.stock ?? 0;
+    if (maxStock <= 0) {
+      alert("Esta talla y color acaban de agotarse.");
+      return;
+    }
+
     const itemKey = `${product.key}-${color}-${size}`;
+    setFeedbackMsg("");
 
     setBag((prev) => {
       const exists = prev.find((i) => i.itemKey === itemKey);
       if (exists) {
+        if (exists.qty + 1 > maxStock) {
+          setFeedbackMsg(
+            `Solo quedan ${maxStock} unidad(es) de ${product.model} (${size} · ${color}).`
+          );
+          return prev;
+        }
         return prev.map((i) =>
-          i.itemKey === itemKey ? { ...i, qty: i.qty + 1 } : i
+          i.itemKey === itemKey ? { ...i, qty: i.qty + 1, maxStock } : i
         );
       }
       return [
@@ -318,10 +346,12 @@ export default function Store() {
           itemKey,
           productId: variant?.id || null,
           model: product.model,
+          garment: product.garment,
           displayName: product.displayName,
           color,
           size,
           price: variant?.price || product.price,
+          maxStock,
           qty: 1,
         },
       ];
@@ -330,24 +360,21 @@ export default function Store() {
     setBagOpen(true);
   }
 
-  function sendSingleOrderWhatsApp(product, color, size) {
-    const msg = [
-      `Hola *LaBODY.EC*, quiero pedir:`,
-      `• *${product.displayName}*`,
-      `• Color: ${color}`,
-      `• Talla: ${size}`,
-      `• Precio: $${product.price.toFixed(2)}`,
-    ].join("\n");
-    window.open(
-      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,
-      "_blank"
-    );
-  }
-
   function updateQty(itemKey, delta) {
+    setFeedbackMsg("");
     setBag((prev) =>
       prev
-        .map((i) => (i.itemKey === itemKey ? { ...i, qty: i.qty + delta } : i))
+        .map((i) => {
+          if (i.itemKey !== itemKey) return i;
+          const nextQty = i.qty + delta;
+          if (delta > 0 && i.maxStock && nextQty > i.maxStock) {
+            setFeedbackMsg(
+              `Stock máximo alcanzado (${i.maxStock} disp.) para ${i.model}.`
+            );
+            return i;
+          }
+          return { ...i, qty: nextQty };
+        })
         .filter((i) => i.qty > 0)
     );
   }
@@ -355,64 +382,74 @@ export default function Store() {
   const totalBagCount = bag.reduce((acc, i) => acc + i.qty, 0);
   const subtotal = bag.reduce((acc, i) => acc + i.price * i.qty, 0);
 
-  async function checkoutBagWhatsApp(e) {
-    if (e) e.preventDefault();
-    if (bag.length === 0) return;
+  async function processCheckout(method) {
+    if (bag.length === 0 || submitting) return;
     setSubmitting(true);
+    setFeedbackMsg("");
+
+    // Formato compatible con labody-ec: "DUA · Body (M · Amarillo) x1"
+    const itemsPayload = bag.map((i) => ({
+      product_id: i.productId,
+      qty: i.qty,
+      price: i.price,
+      label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
+    }));
 
     try {
-      const orderDetail = bag
-        .map((i) => `${i.model} (${i.size} · ${i.color}) x${i.qty}`)
-        .join(", ");
+      const { data, error } = await supabase.rpc("create_web_order", {
+        p_customer_name: customerName.trim() || "Cliente Web",
+        p_customer_phone: customerPhone.trim(),
+        p_customer_city: customerCity.trim(),
+        p_delivery_address: customerAddress.trim(),
+        p_payment_method: method,
+        p_items: itemsPayload,
+      });
 
-      await supabase.from("orders").insert([
-        {
-          product_id: bag[0]?.productId || null,
-          customer_name: customerName.trim() || "Cliente Web",
-          customer_phone: customerPhone.trim() || null,
-          customer_city: customerCity.trim() || null,
-          product_name: orderDetail,
-          quantity: totalBagCount,
-          total: subtotal,
-          status: "Apartado / Por pagar",
-          delivery_type: "Envío / Courier",
-          notes: customerAddress.trim()
-            ? `Web · ${customerAddress.trim()}`
-            : "Pedido desde tienda web",
-        },
-      ]);
-    } catch (_) {}
+      if (error) throw error;
 
-    const lines = bag.map(
-      (i) =>
-        `• ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}) - $${(
-          i.price * i.qty
-        ).toFixed(2)}`
-    );
+      const orderTag = data?.order_number ? ` #${data.order_number}` : "";
+      const lines = bag.map(
+        (i) =>
+          `• ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}) - $${(
+            i.price * i.qty
+          ).toFixed(2)}`
+      );
 
-    const msg = [
-      `Hola *LaBODY.EC*, quiero confirmar mi pedido:`,
-      ``,
-      ...lines,
-      ``,
-      `*Total:* $${subtotal.toFixed(2)}`,
-      customerName ? `*Nombre:* ${customerName}` : "",
-      customerPhone ? `*WhatsApp:* ${customerPhone}` : "",
-      customerCity ? `*Ciudad:* ${customerCity}` : "",
-      customerAddress ? `*Dirección:* ${customerAddress}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+      setBag([]);
+      setBagOpen(false);
+      fetchRealInventory(true);
 
-    setSubmitting(false);
-    window.open(
-      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,
-      "_blank"
-    );
-  }
+      if (method === "PayPal") {
+        window.open(`${PAYPAL_ME_URL}/${subtotal.toFixed(2)}`, "_blank");
+      } else {
+        const msg = [
+          `Hola *LaBODY.EC*, quiero confirmar mi pedido${orderTag}:`,
+          ``,
+          ...lines,
+          ``,
+          `*Total:* $${subtotal.toFixed(2)}`,
+          customerName ? `*Nombre:* ${customerName}` : "",
+          customerPhone ? `*WhatsApp:* ${customerPhone}` : "",
+          customerCity ? `*Ciudad:* ${customerCity}` : "",
+          customerAddress ? `*Dirección:* ${customerAddress}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
 
-  function checkoutPayPal(amount) {
-    window.open(`${PAYPAL_ME_URL}/${amount.toFixed(2)}`, "_blank");
+        window.open(
+          `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,
+          "_blank"
+        );
+      }
+    } catch (err) {
+      console.error("Error registrando pedido:", err);
+      setFeedbackMsg(
+        err?.message || "No se pudo reservar el pedido. Verifica el stock disponible."
+      );
+      fetchRealInventory(true);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -593,7 +630,7 @@ export default function Store() {
                 product.photosByColor[currentColor] || product.defaultPhoto;
               const hex = resolveColorHex(currentColor);
 
-              const availableSizesForCard = product.sizes.filter((sz) =>
+              const availableSizesForColor = product.sizes.filter((sz) =>
                 product.variants.some(
                   (v) => v.color === currentColor && v.size === sz && v.stock > 0
                 )
@@ -647,14 +684,14 @@ export default function Store() {
                         <button
                           className="lb-overlay-btn"
                           onClick={() =>
-                            sendSingleOrderWhatsApp(
+                            addItemToBag(
                               product,
                               currentColor,
-                              availableSizesForCard[0] || product.sizes[0]
+                              availableSizesForColor[0] || product.sizes[0]
                             )
                           }
                         >
-                          PEDIR POR WHATSAPP ✆
+                          AGREGAR A BOLSA +
                         </button>
                         <button
                           className="lb-overlay-btn"
@@ -696,7 +733,10 @@ export default function Store() {
                     ${product.price.toFixed(2)}
                   </div>
                   <div className="lb-card-sizes">
-                    Tallas: {product.sizes.join(" · ")}
+                    Tallas:{" "}
+                    {availableSizesForColor.length > 0
+                      ? availableSizesForColor.join(" · ")
+                      : "Agotado en este color"}
                   </div>
                 </article>
               );
@@ -812,22 +852,10 @@ export default function Store() {
                 <button
                   className="lb-btn-whatsapp"
                   onClick={() =>
-                    sendSingleOrderWhatsApp(
-                      selectedProduct,
-                      modalColor,
-                      modalSize
-                    )
-                  }
-                >
-                  ✆ PEDIR POR WHATSAPP
-                </button>
-                <button
-                  className="lb-btn-paypal"
-                  onClick={() =>
                     addItemToBag(selectedProduct, modalColor, modalSize)
                   }
                 >
-                  AGREGAR A BOLSA / PAYPAL
+                  AGREGAR A MI BOLSA
                 </button>
               </div>
             </div>
@@ -859,6 +887,21 @@ export default function Store() {
             </div>
 
             <div className="lb-drawer-body">
+              {feedbackMsg && (
+                <div
+                  style={{
+                    background: "#fdf2f2",
+                    border: "1px solid #e0b4b4",
+                    color: "#8a1f1f",
+                    fontSize: 11.5,
+                    padding: "8px 10px",
+                    marginBottom: 12,
+                  }}
+                >
+                  {feedbackMsg}
+                </div>
+              )}
+
               {bag.length === 0 ? (
                 <p
                   style={{
@@ -920,13 +963,13 @@ export default function Store() {
                   <div className="lb-checkout-inputs">
                     <input
                       className="lb-input"
-                      placeholder="Tu nombre completo"
+                      placeholder="Tu nombre completo *"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                     />
                     <input
                       className="lb-input"
-                      placeholder="Tu WhatsApp"
+                      placeholder="Tu WhatsApp *"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                     />
@@ -956,15 +999,16 @@ export default function Store() {
                 <button
                   className="lb-btn-whatsapp"
                   disabled={submitting}
-                  onClick={checkoutBagWhatsApp}
+                  onClick={() => processCheckout("WhatsApp")}
                 >
-                  ✆ {submitting ? "Enviando..." : "Pedir por WhatsApp"}
+                  ✆ {submitting ? "Reservando..." : "Pedir por WhatsApp"}
                 </button>
                 <button
                   className="lb-btn-paypal"
-                  onClick={() => checkoutPayPal(subtotal)}
+                  disabled={submitting}
+                  onClick={() => processCheckout("PayPal")}
                 >
-                  💳 Pagar con PayPal
+                  💳 {submitting ? "Procesando..." : "Pagar con PayPal"}
                 </button>
               </div>
             )}
