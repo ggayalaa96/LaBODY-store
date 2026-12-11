@@ -929,3 +929,29 @@ html, body, #root {
     min-height: 250px;
   }
 }
+
+/* --- TRANSICIONES Y SWATCH ACTIVO POR COLOR --- */
+@keyframes lbFadePhoto {
+  from {
+    opacity: 0.45;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.lb-photo-fade {
+  animation: lbFadePhoto 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lb-swatch {
+  transition: transform 0.2s ease, outline-offset 0.2s ease;
+}
+
+.lb-swatch.active {
+  transform: scale(1.12);
+  outline: 1.5px solid var(--brand-olive);
+  outline-offset: 2px;
+}
