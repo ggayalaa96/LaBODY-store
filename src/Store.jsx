@@ -1132,25 +1132,45 @@ export default function Store() {
           className="lb-split-hero-inner"
           style={{ "--hero-img": "url('/hero-portada.jpg')" }}
         >
-          <div className="lb-hero-copy">
-            <span className="lb-hero-eyebrow">LaBody · Ecuador</span>
-            <h1 className="lb-hero-title">
-              LA SILUETA PERFECTA — COLECCIÓN BODYS
-            </h1>
-            <p className="lb-hero-subtitle">
-              Elegancia, comodidad y estilo.
-            </p>
-            <button
-              className="lb-btn-whatsapp"
-              style={{ maxWidth: 240 }}
-              onClick={() =>
-                document
-                  .getElementById("catalogo")
-                  ?.scrollIntoView({ behavior: "smooth" })
-              }
-            >
-              Explorar Modelos
-            </button>
+          <div
+            className="lb-hero-copy"
+            style={{ position: "relative", overflow: "hidden" }}
+          >
+            {/* Imagen de fondo suave SOLO en computadora */}
+            <div
+              className="lb-desktop-hero-bg"
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundImage:
+                  "linear-gradient(to right, rgba(235, 230, 220, 0.85), rgba(235, 230, 220, 0.55)), url('/hero-modelo.jpg')",
+                backgroundSize: "cover",
+                backgroundPosition: "80% center",
+                pointerEvents: "none",
+                zIndex: 0,
+              }}
+            />
+
+            <div style={{ position: "relative", zIndex: 1 }}>
+              <span className="lb-hero-eyebrow">LaBody · Ecuador</span>
+              <h1 className="lb-hero-title">
+                LA SILUETA PERFECTA — COLECCIÓN BODYS
+              </h1>
+              <p className="lb-hero-subtitle">
+                Elegancia, comodidad y estilo.
+              </p>
+              <button
+                className="lb-btn-whatsapp"
+                style={{ maxWidth: 240 }}
+                onClick={() =>
+                  document
+                    .getElementById("catalogo")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+              >
+                Explorar Modelos
+              </button>
+            </div>
           </div>
 
           <div className="lb-hero-monogram-panel">
