@@ -466,24 +466,9 @@ html, body, #root {
   color: #ffffff;
 }
 
-/* --- DUAL OVERLAY ACTION BUTTONS ON CARD --- */
+/* --- OCULTAR BOTONES FLOTANTES EN COMPUTADORA (IGUAL QUE EN CELULAR) --- */
 .lb-card-overlay-actions {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: var(--transition);
-  z-index: 3;
-}
-
-.lb-card:hover .lb-card-overlay-actions {
-  opacity: 1;
-  transform: translateY(0);
+  display: none !important;
 }
 
 .lb-overlay-btn {
