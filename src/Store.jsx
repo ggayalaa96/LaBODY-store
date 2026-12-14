@@ -542,7 +542,7 @@ export default function Store() {
 
     const maxStock = variant?.stock ?? 0;
     if (maxStock <= 0) {
-      alert("Esta talla y color acaban de agotarse.");
+      setFeedbackMsg("Esta talla y color acaban de agotarse.");
       return;
     }
 
@@ -558,9 +558,6 @@ export default function Store() {
       const exists = prev.find((i) => i.itemKey === itemKey);
       if (exists) {
         if (exists.qty + 1 > maxStock) {
-          setFeedbackMsg(
-            `Has alcanzado el máximo disponible para ${product.model} (${size} · ${color}).`
-          );
           return prev;
         }
         return prev.map((i) =>
@@ -597,9 +594,6 @@ export default function Store() {
           if (i.itemKey !== itemKey) return i;
           const nextQty = i.qty + delta;
           if (delta > 0 && i.maxStock && nextQty > i.maxStock) {
-            setFeedbackMsg(
-              `Has alcanzado el máximo disponible para ${i.model}.`
-            );
             return i;
           }
           return { ...i, qty: nextQty };
@@ -613,6 +607,16 @@ export default function Store() {
 
   async function processCheckout(method) {
     if (bag.length === 0 || submitting) return;
+
+    if (!customerName.trim()) {
+      setFeedbackMsg("Por favor ingresa tu nombre completo para preparar tu envío.");
+      return;
+    }
+    if (!customerPhone.trim()) {
+      setFeedbackMsg("Por favor ingresa tu número de WhatsApp para coordinar la entrega.");
+      return;
+    }
+
     setSubmitting(true);
     setFeedbackMsg("");
 
@@ -625,7 +629,7 @@ export default function Store() {
 
     try {
       const { data, error } = await supabase.rpc("create_web_order", {
-        p_customer_name: customerName.trim() || "Cliente Web",
+        p_customer_name: customerName.trim(),
         p_customer_phone: customerPhone.trim(),
         p_customer_city: customerCity.trim(),
         p_delivery_address: customerAddress.trim(),
@@ -656,10 +660,10 @@ export default function Store() {
           ...lines,
           ``,
           `*Total:* $${subtotal.toFixed(2)}`,
-          customerName ? `*Nombre:* ${customerName}` : "",
-          customerPhone ? `*WhatsApp:* ${customerPhone}` : "",
-          customerCity ? `*Ciudad:* ${customerCity}` : "",
-          customerAddress ? `*Dirección:* ${customerAddress}` : "",
+          `*Nombre:* ${customerName.trim()}`,
+          `*WhatsApp:* ${customerPhone.trim()}`,
+          customerCity.trim() ? `*Ciudad:* ${customerCity.trim()}` : "",
+          customerAddress.trim() ? `*Dirección:* ${customerAddress.trim()}` : "",
         ]
           .filter(Boolean)
           .join("\n");
@@ -1198,12 +1202,13 @@ export default function Store() {
               {feedbackMsg && (
                 <div
                   style={{
-                    background: "#fdf2f2",
-                    border: "1px solid #e0b4b4",
-                    color: "#8a1f1f",
+                    background: "#faf6f0",
+                    border: "1px solid #d8c7b0",
+                    color: "#4e3629",
                     fontSize: 11.5,
-                    padding: "8px 10px",
-                    marginBottom: 12,
+                    padding: "9px 12px",
+                    marginBottom: 14,
+                    lineHeight: 1.4,
                   }}
                 >
                   {feedbackMsg}
@@ -1223,78 +1228,117 @@ export default function Store() {
                 </p>
               ) : (
                 <>
-                  {bag.map((item) => (
-                    <div key={item.itemKey} className="lb-bag-item">
-                      {item.exactPhoto || item.basePhoto ? (
-                        <DynamicGarmentPhoto
-                          exactPhoto={item.exactPhoto}
-                          basePhoto={item.basePhoto}
-                          targetHex={resolveColorHex(item.color)}
-                          alt={item.displayName}
-                          style={{
-                            width: 46,
-                            height: 58,
-                            objectFit: "cover",
-                            border: "1px solid var(--border-light)",
-                          }}
-                        />
-                      ) : (
-                        <div className="lb-bag-swatch-box">
-                          <span
+                  {bag.map((item) => {
+                    const isAtMax = item.maxStock && item.qty >= item.maxStock;
+                    return (
+                      <div key={item.itemKey} className="lb-bag-item">
+                        {item.exactPhoto || item.basePhoto ? (
+                          <DynamicGarmentPhoto
+                            exactPhoto={item.exactPhoto}
+                            basePhoto={item.basePhoto}
+                            targetHex={resolveColorHex(item.color)}
+                            alt={item.displayName}
                             style={{
-                              width: 18,
-                              height: 18,
-                              borderRadius: "50%",
-                              backgroundColor: resolveColorHex(item.color),
-                              border: "1px solid rgba(0,0,0,0.2)",
+                              width: 46,
+                              height: 58,
+                              objectFit: "cover",
+                              border: "1px solid var(--border-light)",
                             }}
                           />
-                          <span style={{ fontSize: 8, fontWeight: 600 }}>
-                            {item.model}
-                          </span>
-                        </div>
-                      )}
+                        ) : (
+                          <div className="lb-bag-swatch-box">
+                            <span
+                              style={{
+                                width: 18,
+                                height: 18,
+                                borderRadius: "50%",
+                                backgroundColor: resolveColorHex(item.color),
+                                border: "1px solid rgba(0,0,0,0.2)",
+                              }}
+                            />
+                            <span style={{ fontSize: 8, fontWeight: 600 }}>
+                              {item.model}
+                            </span>
+                          </div>
+                        )}
 
-                      <div className="lb-bag-item-info">
-                        <h4>{item.displayName}</h4>
-                        <p>
-                          Talla {item.size} · {item.color}
-                        </p>
-                        <div className="lb-qty-controls">
-                          <button
-                            className="lb-qty-btn"
-                            onClick={() => updateQty(item.itemKey, -1)}
-                          >
-                            -
-                          </button>
-                          <span style={{ fontSize: 12 }}>{item.qty}</span>
-                          <button
-                            className="lb-qty-btn"
-                            onClick={() => updateQty(item.itemKey, 1)}
-                          >
-                            +
-                          </button>
+                        <div className="lb-bag-item-info">
+                          <h4>{item.displayName}</h4>
+                          <p>
+                            Talla {item.size} · {item.color}
+                          </p>
+                          <div className="lb-qty-controls">
+                            <button
+                              className="lb-qty-btn"
+                              onClick={() => updateQty(item.itemKey, -1)}
+                            >
+                              -
+                            </button>
+                            <span style={{ fontSize: 12 }}>{item.qty}</span>
+                            <button
+                              className="lb-qty-btn"
+                              disabled={isAtMax}
+                              style={
+                                isAtMax
+                                  ? { opacity: 0.35, cursor: "default" }
+                                  : undefined
+                              }
+                              onClick={() => updateQty(item.itemKey, 1)}
+                            >
+                              +
+                            </button>
+                            {isAtMax && (
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  color: "#8a7a66",
+                                  marginLeft: 6,
+                                  fontStyle: "italic",
+                                }}
+                              >
+                                Última disponible
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div style={{ fontSize: 12, fontWeight: 600 }}>
+                          ${(item.price * item.qty).toFixed(2)}
                         </div>
                       </div>
-
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>
-                        ${(item.price * item.qty).toFixed(2)}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   <div className="lb-checkout-inputs">
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        letterSpacing: "0.08em",
+                        textTransform: "uppercase",
+                        color: "#555",
+                        marginBottom: 4,
+                      }}
+                    >
+                      Datos para tu envío
+                    </div>
                     <input
                       className="lb-input"
                       placeholder="Tu nombre completo *"
                       value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
+                      onChange={(e) => {
+                        setCustomerName(e.target.value);
+                        if (feedbackMsg) setFeedbackMsg("");
+                      }}
                     />
                     <input
                       className="lb-input"
-                      placeholder="Tu WhatsApp *"
+                      placeholder="Tu WhatsApp * (ej. 0991234567)"
                       value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      onChange={(e) => {
+                        setCustomerPhone(e.target.value);
+                        if (feedbackMsg) setFeedbackMsg("");
+                      }}
                     />
                     <input
                       className="lb-input"
@@ -1304,10 +1348,26 @@ export default function Store() {
                     />
                     <input
                       className="lb-input"
-                      placeholder="Dirección de entrega"
+                      placeholder="Dirección de entrega o referencia"
                       value={customerAddress}
                       onChange={(e) => setCustomerAddress(e.target.value)}
                     />
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 14,
+                      padding: "10px 12px",
+                      background: "#f8f7f4",
+                      border: "1px solid #ece9e2",
+                      fontSize: 11,
+                      color: "#555",
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <div>✓ Reserva inmediata de tu prenda al confirmar</div>
+                    <div>✓ Envíos seguros a todo el Ecuador</div>
+                    <div>✓ Atención personalizada por WhatsApp</div>
                   </div>
                 </>
               )}
