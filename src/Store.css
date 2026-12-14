@@ -252,7 +252,6 @@ html, body, #root {
   margin-bottom: 26px;
 }
 
-/* Panel derecho con foto controlada por variable CSS (evita error en Vite) */
 .lb-hero-monogram-panel {
   height: 100%;
   min-height: 430px;
@@ -383,7 +382,7 @@ html, body, #root {
   transform: scale(1.03);
 }
 
-/* --- EDITORIAL GARMENT CARD (NO FAKE PHOTOS) --- */
+/* --- EDITORIAL GARMENT CARD --- */
 .lb-garment-stage {
   width: 100%;
   height: 100%;
@@ -556,7 +555,7 @@ html, body, #root {
   letter-spacing: 0.05em;
 }
 
-/* --- BUTTONS: WHATSAPP OLIVE & PAYPAL CHAMPAGNE --- */
+/* --- BUTTONS --- */
 .lb-btn-whatsapp {
   background: var(--brand-olive);
   color: #ffffff;
@@ -1151,7 +1150,6 @@ html, body, #root {
     padding: 10px 16px;
   }
 
-  /* Foto de fondo en celular controlada por variable CSS (evita error en Vite) */
   .lb-split-hero-inner {
     grid-template-columns: 1fr;
     min-height: 340px;
