@@ -94,6 +94,69 @@ const COLOR_MAP = {
   gris: "#8e9194",
 };
 
+/**
+ * Muestra el monograma LB oficial recortando el texto blanco invisible de la imagen
+ * y renderiza la palabra "LaBODY" nítida en color oscuro o blanco según el fondo.
+ */
+function LaBodyBrandMark({
+  monogramHeight = 32,
+  fontSize = 14,
+  textColor = "#1a1a18",
+  shadow = false,
+}) {
+  return (
+    <div
+      style={{
+        display: "inline-flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        lineHeight: 1,
+        userSelect: "none",
+      }}
+    >
+      {/* Contenedor recortado para mostrar solo el monograma LB dorado */}
+      <div
+        style={{
+          height: monogramHeight,
+          overflow: "hidden",
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "center",
+        }}
+      >
+        <img
+          src={LOGO_SRC}
+          alt="LB"
+          style={{
+            height: Math.round(monogramHeight * 1.52),
+            width: "auto",
+            objectFit: "contain",
+            marginTop: -Math.round(monogramHeight * 0.22),
+            filter: shadow
+              ? "drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45))"
+              : "none",
+          }}
+        />
+      </div>
+      {/* Palabra LaBODY nítida y legible */}
+      <span
+        style={{
+          fontFamily: "'Cormorant Garamond', Georgia, serif",
+          fontSize,
+          fontWeight: 600,
+          letterSpacing: "0.22em",
+          color: textColor,
+          marginTop: 2,
+          textShadow: shadow ? "0 2px 10px rgba(0, 0, 0, 0.45)" : "none",
+        }}
+      >
+        LaBODY
+      </span>
+    </div>
+  );
+}
+
 function resolveColorHex(colorName = "") {
   const key = colorName.toLowerCase().trim();
   if (COLOR_MAP[key]) return COLOR_MAP[key];
@@ -743,18 +806,20 @@ export default function Store() {
               setSearch("");
             }}
           >
-            <img
-              src={LOGO_SRC}
-              alt="LaBODY"
-              className="lb-brand-desktop"
-              style={{ height: 48, width: "auto", objectFit: "contain" }}
-            />
-            <img
-              src={LOGO_SRC}
-              alt="LaBODY"
-              className="lb-brand-mobile-lb"
-              style={{ height: 42, width: "auto", objectFit: "contain" }}
-            />
+            <span className="lb-brand-desktop">
+              <LaBodyBrandMark
+                monogramHeight={36}
+                fontSize={16}
+                textColor="#1a1a18"
+              />
+            </span>
+            <span className="lb-brand-mobile-lb">
+              <LaBodyBrandMark
+                monogramHeight={28}
+                fontSize={12}
+                textColor="#1a1a18"
+              />
+            </span>
           </div>
 
           <div className="lb-header-icons">
@@ -863,15 +928,11 @@ export default function Store() {
           </div>
 
           <div className="lb-hero-monogram-panel">
-            <img
-              src={LOGO_SRC}
-              alt="LaBODY"
-              style={{
-                height: 110,
-                width: "auto",
-                objectFit: "contain",
-                filter: "drop-shadow(0 4px 16px rgba(0, 0, 0, 0.35))",
-              }}
+            <LaBodyBrandMark
+              monogramHeight={64}
+              fontSize={24}
+              textColor="#ffffff"
+              shadow={true}
             />
             <div className="lb-hero-monogram-sub">
               Essentials Collection
@@ -1385,10 +1446,10 @@ export default function Store() {
                 paddingBottom: 14,
               }}
             >
-              <img
-                src={LOGO_SRC}
-                alt="LaBODY"
-                style={{ height: 38, width: "auto", objectFit: "contain" }}
+              <LaBodyBrandMark
+                monogramHeight={28}
+                fontSize={13}
+                textColor="#1a1a18"
               />
               <button
                 style={{
@@ -1442,10 +1503,10 @@ export default function Store() {
 
       <footer className="lb-footer">
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
-          <img
-            src={LOGO_SRC}
-            alt="LaBODY"
-            style={{ height: 54, width: "auto", objectFit: "contain" }}
+          <LaBodyBrandMark
+            monogramHeight={40}
+            fontSize={18}
+            textColor="#1a1a18"
           />
         </div>
         <div className="lb-footer-copy">
