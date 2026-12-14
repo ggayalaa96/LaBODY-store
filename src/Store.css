@@ -886,35 +886,200 @@ html, body, #root {
 
 /* --- MONITORES GRANDES Y COMPUTADORA (DESKTOP > 1024px) --- */
 @media (min-width: 1025px) {
+  .lb-announcement {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    padding: 9px 20px;
+  }
+
+  .lb-header-inner {
+    max-width: 1320px;
+    padding: 18px 48px;
+  }
+
+  .lb-brand-desktop {
+    font-size: 32px;
+    letter-spacing: 0.12em;
+  }
+
+  .lb-nav-btn {
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+  }
+
   .lb-split-hero-inner {
-    min-height: 410px;
+    max-width: 1320px;
+    min-height: 400px;
+    padding: 0 48px;
+  }
+
+  .lb-hero-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.28em;
+  }
+
+  .lb-hero-title {
+    font-size: 46px;
+    line-height: 1.14;
+    letter-spacing: 0.03em;
+  }
+
+  .lb-hero-subtitle {
+    font-size: 15px;
+    line-height: 1.6;
+    max-width: 460px;
   }
 
   .lb-hero-monogram-panel {
-    min-height: 410px;
+    min-height: 400px;
+  }
+
+  .lb-catalog-section {
+    max-width: 1320px;
+    padding: 56px 48px 96px;
+  }
+
+  .lb-catalog-heading {
+    margin-bottom: 32px;
+  }
+
+  .lb-section-title {
+    font-size: 36px;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+
+  .lb-section-sub {
+    font-size: 14px;
+    letter-spacing: 0.03em;
+  }
+
+  .lb-size-filter-bar {
+    gap: 10px;
+    margin-bottom: 40px;
+  }
+
+  .lb-filter-pill {
+    padding: 8px 18px;
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
   }
 
   .lb-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 36px 26px;
+    gap: 44px 28px;
   }
 
   .lb-card-media {
     aspect-ratio: 3 / 4;
+    margin-bottom: 14px;
   }
 
+  /* Tipografía editorial refinada para los modelos en computadora */
+  .lb-card-name-line {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    line-height: 1.25;
+    margin-bottom: 8px;
+  }
+
+  .lb-card-name-line strong {
+    font-family: var(--serif);
+    font-weight: 600;
+    letter-spacing: 0.07em;
+  }
+
+  .lb-swatches {
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+
+  .lb-swatch {
+    width: 16px;
+    height: 16px;
+  }
+
+  .lb-card-price {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+
+  .lb-card-sizes {
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .lb-overlay-btn {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    padding: 10px 12px;
+  }
+
+  /* Modal de producto amplio y editorial en computadora */
   .lb-modal {
-    max-width: 920px;
+    max-width: 960px;
     grid-template-columns: 1.05fr 0.95fr;
   }
 
   .lb-modal-media {
-    min-height: 520px;
-    max-height: 82vh;
+    min-height: 560px;
+    max-height: 84vh;
+  }
+
+  .lb-modal-media img {
+    object-position: center top;
   }
 
   .lb-modal-body {
-    padding: 44px 40px;
+    padding: 48px 44px;
+  }
+
+  .lb-modal-title {
+    font-size: 38px;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+
+  .lb-modal-price {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    margin-bottom: 18px;
+  }
+
+  .lb-modal-meta {
+    font-size: 14px;
+    line-height: 1.65;
+    margin-bottom: 16px;
+  }
+
+  .lb-size-chip {
+    padding: 8px 15px;
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .lb-btn-whatsapp,
+  .lb-btn-paypal {
+    padding: 15px 22px;
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+  }
+
+  .lb-footer {
+    padding: 56px 24px;
+  }
+
+  .lb-footer-brand {
+    font-size: 28px;
+  }
+
+  .lb-footer-copy {
+    font-size: 12px;
   }
 }
 
