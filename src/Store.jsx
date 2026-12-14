@@ -10,14 +10,6 @@ const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
 
-const SIZE_GUIDE_ROWS = [
-  { size: "XS", chest: "74 – 81", waist: "56 – 62", hip: "80 – 87" },
-  { size: "S", chest: "82 – 89", waist: "63 – 70", hip: "88 – 95" },
-  { size: "M", chest: "90 – 97", waist: "71 – 78", hip: "96 – 103" },
-  { size: "L", chest: "98 – 105", waist: "79 – 86", hip: "104 – 111" },
-  { size: "XL", chest: "106 – 114", waist: "87 – 96", hip: "112 – 120" },
-];
-
 function trackWebEvent(eventType, productName = null, size = null) {
   try {
     let sessionId = sessionStorage.getItem("lb_sid");
@@ -391,7 +383,6 @@ export default function Store() {
   const [search, setSearch] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeCardColor, setActiveCardColor] = useState({});
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalColor, setModalColor] = useState("");
@@ -450,6 +441,7 @@ export default function Store() {
   const [orderSummary, setOrderSummary] = useState(null);
   const checkoutLockRef = useRef(false);
 
+  // Guarda automáticamente el carrito en el navegador del cliente
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(bag));
@@ -458,6 +450,7 @@ export default function Store() {
     }
   }, [bag]);
 
+  // Guarda automáticamente los datos del cliente para futuras compras
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -493,6 +486,7 @@ export default function Store() {
     };
   }, []);
 
+  // Sincroniza el carrito guardado con el stock real cuando vuelve el cliente
   useEffect(() => {
     if (rows.length === 0 || bag.length === 0) return;
 
@@ -1034,13 +1028,6 @@ export default function Store() {
                 {tab}
               </button>
             ))}
-            <button
-              type="button"
-              className="lb-nav-btn"
-              onClick={() => setSizeGuideOpen(true)}
-            >
-              GUÍA DE TALLAS
-            </button>
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}`}
               target="_blank"
@@ -1149,6 +1136,7 @@ export default function Store() {
             className="lb-hero-copy"
             style={{ position: "relative", overflow: "hidden" }}
           >
+            {/* Imagen de fondo suave SOLO en computadora */}
             <div
               className="lb-desktop-hero-bg"
               style={{
@@ -1203,14 +1191,7 @@ export default function Store() {
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">NUESTROS MODELOS</h2>
           <p className="lb-section-sub">
-            Elige tu talla y color favorito ·{" "}
-            <button
-              type="button"
-              className="lb-inline-guide-trigger"
-              onClick={() => setSizeGuideOpen(true)}
-            >
-              Ver guía de tallas
-            </button>
+            Elige tu talla y color favorito
           </p>
         </div>
 
@@ -1389,24 +1370,6 @@ export default function Store() {
         )}
       </main>
 
-      {/* --- BANDA EDITORIAL DE COMUNIDAD --- */}
-      <section className="lb-editorial-band">
-        <div className="lb-editorial-band-inner">
-          <div className="lb-editorial-script">LaBODY</div>
-          <div className="lb-editorial-rule" />
-          <p className="lb-editorial-quote">
-            Gracias por ser parte de nuestra comunidad y elegir vestir tu fuerza
-            con elegancia y confort.
-          </p>
-          <div className="lb-editorial-rule" />
-          <p className="lb-editorial-caption">Pide tu talla en tu tono favorito.</p>
-          <p className="lb-editorial-closing">
-            Que tu closet tenga algo de La Body.
-          </p>
-        </div>
-      </section>
-
-      {/* --- MODAL DE PRODUCTO --- */}
       {selectedProduct && (
         <div
           className="lb-backdrop"
@@ -1505,25 +1468,8 @@ export default function Store() {
                 ))}
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginTop: 8,
-                }}
-              >
+              <div className="lb-size-row">
                 <span style={{ fontSize: 12, fontWeight: 600 }}>Talla:</span>
-                <button
-                  type="button"
-                  className="lb-inline-guide-trigger"
-                  onClick={() => setSizeGuideOpen(true)}
-                >
-                  Guía de tallas
-                </button>
-              </div>
-
-              <div className="lb-size-row" style={{ marginTop: 8 }}>
                 {selectedProduct.sizes.map((sz) => {
                   const variant = selectedProduct.variants.find(
                     (v) => v.color === modalColor && v.size === sz
@@ -1567,88 +1513,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* --- MODAL GUÍA DE TALLAS --- */}
-      {sizeGuideOpen && (
-        <div
-          className="lb-backdrop"
-          style={{ zIndex: 150 }}
-          onClick={() => setSizeGuideOpen(false)}
-        >
-          <div
-            className="lb-size-guide-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="lb-modal-close"
-              onClick={() => setSizeGuideOpen(false)}
-              aria-label="Cerrar guía de tallas"
-            >
-              ✕
-            </button>
-
-            <div className="lb-sg-header">
-              <span className="lb-sg-eyebrow">La Body / Medidas</span>
-              <h3 className="lb-sg-title">Guía de tallas</h3>
-              <p className="lb-sg-note">
-                Medidas en centímetros. Contornos, no diámetros.
-              </p>
-            </div>
-
-            <div className="lb-sg-body">
-              <table className="lb-sg-table">
-                <thead>
-                  <tr>
-                    <th>TALLA</th>
-                    <th>PECHO</th>
-                    <th>CINTURA</th>
-                    <th>CADERA</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {SIZE_GUIDE_ROWS.map((row) => (
-                    <tr key={row.size}>
-                      <td className="lb-sg-size-cell">{row.size}</td>
-                      <td>{row.chest}</td>
-                      <td>{row.waist}</td>
-                      <td>{row.hip}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="lb-sg-measure-heading">CÓMO MEDIRTE</div>
-
-              <div className="lb-sg-steps">
-                <div className="lb-sg-step">
-                  <div className="lb-sg-step-title">01 PECHO</div>
-                  <p>
-                    Por la parte más llena, con la cinta horizontal y sin
-                    apretar.
-                  </p>
-                </div>
-                <div className="lb-sg-step">
-                  <div className="lb-sg-step-title">02 CINTURA</div>
-                  <p>
-                    En la parte más estrecha del torso, de pie y relajada.
-                  </p>
-                </div>
-                <div className="lb-sg-step">
-                  <div className="lb-sg-step-title">03 CADERA</div>
-                  <p>
-                    En la parte más ancha, con los pies juntos y la cinta recta.
-                  </p>
-                </div>
-              </div>
-
-              <p className="lb-sg-footer-quote">
-                Cada cuerpo es distinto: La Body se adapta a ti.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- DRAWER CARRITO --- */}
       {bagOpen && (
         <div
           className="lb-drawer-backdrop"
@@ -1958,21 +1822,14 @@ export default function Store() {
                   disabled={submitting}
                   onClick={() => processCheckout("WhatsApp")}
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-                  </svg>
-                  {submitting ? "Reservando..." : "Pedir por WhatsApp"}
+                  ✆ {submitting ? "Reservando..." : "Pedir por WhatsApp"}
                 </button>
                 <button
                   className="lb-btn-paypal"
                   disabled={submitting}
                   onClick={() => processCheckout("PayPal")}
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="5" width="20" height="14" rx="2" />
-                    <line x1="2" y1="10" x2="22" y2="10" />
-                  </svg>
-                  {submitting ? "Procesando..." : "Pagar con PayPal"}
+                  💳 {submitting ? "Procesando..." : "Pagar con PayPal"}
                 </button>
               </div>
             )}
@@ -1980,7 +1837,6 @@ export default function Store() {
         </div>
       )}
 
-      {/* --- MENÚ MÓVIL --- */}
       {mobileMenuOpen && (
         <div
           className="lb-drawer-backdrop"
@@ -2035,18 +1891,6 @@ export default function Store() {
                 {tab}
               </button>
             ))}
-
-            <button
-              type="button"
-              className="lb-nav-btn"
-              style={{ textAlign: "left", fontSize: 12 }}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setSizeGuideOpen(true);
-              }}
-            >
-              GUÍA DE TALLAS
-            </button>
 
             <a
               href={INSTAGRAM_URL}
