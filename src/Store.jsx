@@ -5,6 +5,7 @@ import "./Store.css";
 const WHATSAPP_NUMBER = "593963223306";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
 const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
+const LOGO_SRC = "/logo-labody.png.png";
 
 const MODEL_PRIORITY = [
   "DUA",
@@ -92,60 +93,6 @@ const COLOR_MAP = {
   "gris oscuro": "#5b5e61",
   gris: "#8e9194",
 };
-
-/**
- * Monograma oficial LaBODY (LB entrelazado) en vector nítido sin fondo
- */
-function LaBodyMonogram({
-  height = 44,
-  monogramColor = "#b59449",
-  wordmarkColor = "#1a1a18",
-  showWordmark = true,
-}) {
-  return (
-    <svg
-      height={height}
-      viewBox={showWordmark ? "0 0 180 155" : "0 0 180 118"}
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ display: "block", width: "auto" }}
-      aria-label="LaBODY"
-    >
-      {/* Letra L serif */}
-      <path
-        d="M34 16H64V20C57 20.5 55 23 55 31V102H81C95 102 103 94 108 79H112L109 108H34V104C41 103.5 43 101 43 93V31C43 23 41 20.5 34 20V16Z"
-        fill={monogramColor}
-      />
-      {/* Letra B serif */}
-      <path
-        d="M78 16H118C136 16 147 24.5 147 38C147 49 139.5 56.5 127 59.5C142 62 152 70.5 152 83.5C152 99 139 108 117 108H78V104C85 103.5 87 101 87 93V31C87 23 85 20.5 78 20V16ZM99 58H115C128 58 134 51 134 39.5C134 27.5 127.5 21 114.5 21H99V58ZM99 102.5H116C131 102.5 138.5 95.5 138.5 83C138.5 70 130.5 63 114.5 63H99V102.5Z"
-        fill={monogramColor}
-      />
-      {/* Curva fluida que entrelaza la base de la L con el centro de la B */}
-      <path
-        d="M66 105C73 84 85 60 112 60"
-        stroke={monogramColor}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-      />
-      {/* Texto LaBODY debajo */}
-      {showWordmark && (
-        <text
-          x="90"
-          y="142"
-          textAnchor="middle"
-          fill={wordmarkColor}
-          fontFamily="'Cormorant Garamond', Georgia, serif"
-          fontSize="26"
-          fontWeight="500"
-          letterSpacing="4.5"
-        >
-          LaBODY
-        </text>
-      )}
-    </svg>
-  );
-}
 
 function resolveColorHex(colorName = "") {
   const key = colorName.toLowerCase().trim();
@@ -796,22 +743,18 @@ export default function Store() {
               setSearch("");
             }}
           >
-            <span className="lb-brand-desktop">
-              <LaBodyMonogram
-                height={48}
-                monogramColor="#b59449"
-                wordmarkColor="#1a1a18"
-                showWordmark={true}
-              />
-            </span>
-            <span className="lb-brand-mobile-lb">
-              <LaBodyMonogram
-                height={40}
-                monogramColor="#b59449"
-                wordmarkColor="#1a1a18"
-                showWordmark={true}
-              />
-            </span>
+            <img
+              src={LOGO_SRC}
+              alt="LaBODY"
+              className="lb-brand-desktop"
+              style={{ height: 48, width: "auto", objectFit: "contain" }}
+            />
+            <img
+              src={LOGO_SRC}
+              alt="LaBODY"
+              className="lb-brand-mobile-lb"
+              style={{ height: 42, width: "auto", objectFit: "contain" }}
+            />
           </div>
 
           <div className="lb-header-icons">
@@ -920,11 +863,15 @@ export default function Store() {
           </div>
 
           <div className="lb-hero-monogram-panel">
-            <LaBodyMonogram
-              height={84}
-              monogramColor="#d6b868"
-              wordmarkColor="#ffffff"
-              showWordmark={true}
+            <img
+              src={LOGO_SRC}
+              alt="LaBODY"
+              style={{
+                height: 110,
+                width: "auto",
+                objectFit: "contain",
+                filter: "drop-shadow(0 4px 16px rgba(0, 0, 0, 0.35))",
+              }}
             />
             <div className="lb-hero-monogram-sub">
               Essentials Collection
@@ -1438,11 +1385,10 @@ export default function Store() {
                 paddingBottom: 14,
               }}
             >
-              <LaBodyMonogram
-                height={38}
-                monogramColor="#b59449"
-                wordmarkColor="#1a1a18"
-                showWordmark={true}
+              <img
+                src={LOGO_SRC}
+                alt="LaBODY"
+                style={{ height: 38, width: "auto", objectFit: "contain" }}
               />
               <button
                 style={{
@@ -1496,11 +1442,10 @@ export default function Store() {
 
       <footer className="lb-footer">
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
-          <LaBodyMonogram
-            height={52}
-            monogramColor="#b59449"
-            wordmarkColor="#1a1a18"
-            showWordmark={true}
+          <img
+            src={LOGO_SRC}
+            alt="LaBODY"
+            style={{ height: 54, width: "auto", objectFit: "contain" }}
           />
         </div>
         <div className="lb-footer-copy">
