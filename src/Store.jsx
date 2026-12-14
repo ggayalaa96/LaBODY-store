@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import "./Store.css";
 
 const WHATSAPP_NUMBER = "593963223306";
+const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
 const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
 const MODEL_PRIORITY = [
@@ -458,7 +459,6 @@ export default function Store() {
       });
   }, [rows]);
 
-  // Helper: obtiene los colores válidos según la talla seleccionada y la pestaña activa
   function getMatchingColors(product) {
     const q = search.trim().toLowerCase();
     const colorMatchesSearch = q
@@ -747,6 +747,32 @@ export default function Store() {
           </div>
 
           <div className="lb-header-icons">
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="lb-icon-btn"
+              aria-label="Instagram"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+              </svg>
+            </a>
+
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}`}
+              target="_blank"
+              rel="noreferrer"
+              className="lb-icon-btn"
+              aria-label="WhatsApp"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+              </svg>
+            </a>
+
             <button
               className="lb-icon-btn"
               onClick={() => setSearchOpen((v) => !v)}
@@ -1374,6 +1400,16 @@ export default function Store() {
                 {tab}
               </button>
             ))}
+
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="lb-nav-btn"
+              style={{ textDecoration: "none", fontSize: 12 }}
+            >
+              INSTAGRAM
+            </a>
 
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}`}
