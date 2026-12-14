@@ -1126,6 +1126,10 @@ html, body, #root {
 
 /* --- CELULARES (MOBILE <= 768px) --- */
 @media (max-width: 768px) {
+  .lb-desktop-hero-bg {
+    display: none;
+  }
+
   .lb-announcement {
     font-size: 10px;
     padding: 6px 10px;
