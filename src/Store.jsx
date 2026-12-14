@@ -815,7 +815,7 @@ export default function Store() {
           <div className="lb-hero-copy">
             <span className="lb-hero-eyebrow">LaBody · Ecuador</span>
             <h1 className="lb-hero-title">
-              ESSENTIALS COLLECTION
+              LA SILUETA PERFECTA — COLECCIÓN BODYS
             </h1>
             <p className="lb-hero-subtitle">
               Elegancia, comodidad y estilo.
