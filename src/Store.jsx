@@ -10,6 +10,48 @@ const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
 
+function trackWebEvent(eventType, productName = null, size = null) {
+  try {
+    let sessionId = sessionStorage.getItem("lb_sid");
+    if (!sessionId) {
+      sessionId =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem("lb_sid", sessionId);
+    }
+
+    if (eventType === "page_view") {
+      if (sessionStorage.getItem("lb_pv_sent")) return;
+      sessionStorage.setItem("lb_pv_sent", "1");
+    }
+
+    if (eventType === "product_view" && productName) {
+      const pvKey = `lb_prod_${productName}`;
+      if (sessionStorage.getItem(pvKey)) return;
+      sessionStorage.setItem(pvKey, "1");
+    }
+
+    if (eventType === "size_select" && size) {
+      const szKey = `lb_sz_${productName || "filter"}_${size}`;
+      if (sessionStorage.getItem(szKey)) return;
+      sessionStorage.setItem(szKey, "1");
+    }
+
+    supabase
+      .from("web_analytics")
+      .insert({
+        event_type: eventType,
+        session_id: sessionId,
+        product_name: productName,
+        size: size,
+      })
+      .then(() => {});
+  } catch {
+    // ignorar si sessionStorage o red fallan
+  }
+}
+
 const MODEL_PRIORITY = [
   "DUA",
   "SARA",
@@ -427,6 +469,7 @@ export default function Store() {
   }, [customerName, customerPhone, customerEmail, customerCity, customerAddress]);
 
   useEffect(() => {
+    trackWebEvent("page_view");
     fetchRealInventory();
 
     const channel = supabase
@@ -624,6 +667,8 @@ export default function Store() {
   }, [products, activeNav, selectedSizeFilter, search]);
 
   function openProductModal(product) {
+    trackWebEvent("product_view", product.model);
+
     const matchingColors = getMatchingColors(product);
     const savedColor = activeCardColor[product.key];
     const preColor =
@@ -788,7 +833,6 @@ export default function Store() {
   }
 
   async function processCheckout(method) {
-    // Bloqueo doble contra clics repetidos o envíos duplicados
     if (bag.length === 0 || submitting || checkoutLockRef.current) return;
 
     if (!customerName.trim()) {
@@ -839,7 +883,6 @@ export default function Store() {
       console.warn("Pedido enviado directo a canal de confirmación:", err);
     }
 
-    // Disparo silencioso a Edge Function de correos (si está configurada en Supabase)
     try {
       supabase.functions
         .invoke("send-order-email", {
@@ -859,7 +902,7 @@ export default function Store() {
         })
         .catch(() => {});
     } catch {
-      // Si aún no existe la Edge Function, continúa sin interrumpir
+      // ignorar si aún no existe Edge Function
     }
 
     const waUrl = buildWhatsAppOrderUrl(
@@ -876,7 +919,6 @@ export default function Store() {
       method
     );
 
-    // Vacía el carrito y localStorage una sola vez para evitar ventas duplicadas
     setBag([]);
     try {
       localStorage.removeItem(STORAGE_BAG_KEY);
@@ -1140,7 +1182,12 @@ export default function Store() {
               className={`lb-filter-pill ${
                 selectedSizeFilter === sz ? "active" : ""
               }`}
-              onClick={() => setSelectedSizeFilter(sz)}
+              onClick={() => {
+                setSelectedSizeFilter(sz);
+                if (sz !== "TODAS") {
+                  trackWebEvent("size_select", null, sz);
+                }
+              }}
             >
               {sz === "TODAS" ? "Todas las tallas" : `Talla ${sz}`}
             </button>
@@ -1415,7 +1462,10 @@ export default function Store() {
                       className={`lb-size-chip ${
                         modalSize === sz ? "selected" : ""
                       }`}
-                      onClick={() => setModalSize(sz)}
+                      onClick={() => {
+                        setModalSize(sz);
+                        trackWebEvent("size_select", selectedProduct.model, sz);
+                      }}
                     >
                       {sz}
                     </button>
