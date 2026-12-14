@@ -5,7 +5,6 @@ import "./Store.css";
 const WHATSAPP_NUMBER = "593963223306";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
 const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
-const LOGO_SRC = "/logo-labody.png.png";
 
 const MODEL_PRIORITY = [
   "DUA",
@@ -93,69 +92,6 @@ const COLOR_MAP = {
   "gris oscuro": "#5b5e61",
   gris: "#8e9194",
 };
-
-/**
- * Muestra el monograma LB oficial recortando el texto blanco invisible de la imagen
- * y renderiza la palabra "LaBODY" nítida en color oscuro o blanco según el fondo.
- */
-function LaBodyBrandMark({
-  monogramHeight = 32,
-  fontSize = 14,
-  textColor = "#1a1a18",
-  shadow = false,
-}) {
-  return (
-    <div
-      style={{
-        display: "inline-flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        lineHeight: 1,
-        userSelect: "none",
-      }}
-    >
-      {/* Contenedor recortado para mostrar solo el monograma LB dorado */}
-      <div
-        style={{
-          height: monogramHeight,
-          overflow: "hidden",
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "center",
-        }}
-      >
-        <img
-          src={LOGO_SRC}
-          alt="LB"
-          style={{
-            height: Math.round(monogramHeight * 1.52),
-            width: "auto",
-            objectFit: "contain",
-            marginTop: -Math.round(monogramHeight * 0.22),
-            filter: shadow
-              ? "drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45))"
-              : "none",
-          }}
-        />
-      </div>
-      {/* Palabra LaBODY nítida y legible */}
-      <span
-        style={{
-          fontFamily: "'Cormorant Garamond', Georgia, serif",
-          fontSize,
-          fontWeight: 600,
-          letterSpacing: "0.22em",
-          color: textColor,
-          marginTop: 2,
-          textShadow: shadow ? "0 2px 10px rgba(0, 0, 0, 0.45)" : "none",
-        }}
-      >
-        LaBODY
-      </span>
-    </div>
-  );
-}
 
 function resolveColorHex(colorName = "") {
   const key = colorName.toLowerCase().trim();
@@ -709,7 +645,7 @@ export default function Store() {
         window.open(`${PAYPAL_ME_URL}/${subtotal.toFixed(2)}`, "_blank");
       } else {
         const msg = [
-          `Hola *LaBODY.EC*, quiero confirmar mi pedido${orderTag}:`,
+          `Hola *LaBody.EC*, quiero confirmar mi pedido${orderTag}:`,
           ``,
           ...lines,
           ``,
@@ -806,19 +742,16 @@ export default function Store() {
               setSearch("");
             }}
           >
-            <span className="lb-brand-desktop">
-              <LaBodyBrandMark
-                monogramHeight={36}
-                fontSize={16}
-                textColor="#1a1a18"
-              />
-            </span>
-            <span className="lb-brand-mobile-lb">
-              <LaBodyBrandMark
-                monogramHeight={28}
-                fontSize={12}
-                textColor="#1a1a18"
-              />
+            <span className="lb-brand-desktop">LaBody</span>
+            <span
+              className="lb-brand-mobile-lb"
+              style={{
+                fontSize: 22,
+                color: "var(--ink-primary)",
+                letterSpacing: "0.08em",
+              }}
+            >
+              LaBody
             </span>
           </div>
 
@@ -906,7 +839,7 @@ export default function Store() {
           style={{ "--hero-img": "url('/hero-portada.jpg')" }}
         >
           <div className="lb-hero-copy">
-            <span className="lb-hero-eyebrow">LaBODY · Ecuador</span>
+            <span className="lb-hero-eyebrow">LaBody · Ecuador</span>
             <h1 className="lb-hero-title">
               LA SILUETA PERFECTA — COLECCIÓN BODYS
             </h1>
@@ -928,14 +861,14 @@ export default function Store() {
           </div>
 
           <div className="lb-hero-monogram-panel">
-            <LaBodyBrandMark
-              monogramHeight={64}
-              fontSize={24}
-              textColor="#ffffff"
-              shadow={true}
-            />
+            <div
+              className="lb-hero-monogram-big"
+              style={{ fontSize: 42, letterSpacing: "0.1em" }}
+            >
+              LaBody
+            </div>
             <div className="lb-hero-monogram-sub">
-              Essentials Collection
+              LaBody · Essentials Collection
             </div>
           </div>
         </div>
@@ -1031,7 +964,7 @@ export default function Store() {
                     ) : (
                       <div className="lb-garment-stage">
                         <div className="lb-stage-header">
-                          <span>LaBODY</span>
+                          <span>LaBody</span>
                           <span>{product.garment}</span>
                         </div>
                         <div className="lb-stage-center">
@@ -1146,7 +1079,7 @@ export default function Store() {
               ) : (
                 <div className="lb-garment-stage">
                   <div className="lb-stage-header">
-                    <span>LaBODY</span>
+                    <span>LaBody</span>
                     <span>{selectedProduct.garment}</span>
                   </div>
                   <div className="lb-stage-center">
@@ -1446,11 +1379,15 @@ export default function Store() {
                 paddingBottom: 14,
               }}
             >
-              <LaBodyBrandMark
-                monogramHeight={28}
-                fontSize={13}
-                textColor="#1a1a18"
-              />
+              <span
+                style={{
+                  fontFamily: "var(--serif)",
+                  fontSize: 22,
+                  letterSpacing: "0.08em",
+                }}
+              >
+                LaBody
+              </span>
               <button
                 style={{
                   background: "none",
@@ -1502,15 +1439,9 @@ export default function Store() {
       )}
 
       <footer className="lb-footer">
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
-          <LaBodyBrandMark
-            monogramHeight={40}
-            fontSize={18}
-            textColor="#1a1a18"
-          />
-        </div>
+        <div className="lb-footer-brand">LaBody</div>
         <div className="lb-footer-copy">
-          © {new Date().getFullYear()} LaBODY Ecuador · Todos los derechos
+          © {new Date().getFullYear()} LaBody Ecuador · Todos los derechos
           reservados
         </div>
       </footer>
