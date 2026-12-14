@@ -7,6 +7,9 @@ const LABODY_EMAIL = "labodyecuador@outlook.com";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
 const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
+const STORAGE_BAG_KEY = "labody_cart_v1";
+const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
+
 const MODEL_PRIORITY = [
   "DUA",
   "SARA",
@@ -344,17 +347,84 @@ export default function Store() {
   const [modalSize, setModalSize] = useState("");
 
   const [bagOpen, setBagOpen] = useState(false);
-  const [bag, setBag] = useState([]);
+  const [bag, setBag] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_BAG_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [toastMsg, setToastMsg] = useState("");
 
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
-  const [customerCity, setCustomerCity] = useState("");
-  const [customerAddress, setCustomerAddress] = useState("");
+  const [customerName, setCustomerName] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").name || "";
+    } catch {
+      return "";
+    }
+  });
+  const [customerPhone, setCustomerPhone] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").phone || "";
+    } catch {
+      return "";
+    }
+  });
+  const [customerEmail, setCustomerEmail] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").email || "";
+    } catch {
+      return "";
+    }
+  });
+  const [customerCity, setCustomerCity] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").city || "";
+    } catch {
+      return "";
+    }
+  });
+  const [customerAddress, setCustomerAddress] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").address || "";
+    } catch {
+      return "";
+    }
+  });
+
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [orderSummary, setOrderSummary] = useState(null);
+  const checkoutLockRef = useRef(false);
+
+  // Guarda automáticamente el carrito en el navegador del cliente
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(bag));
+    } catch (err) {
+      console.warn("No se pudo guardar carrito localmente:", err);
+    }
+  }, [bag]);
+
+  // Guarda automáticamente los datos del cliente para futuras compras
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_CUSTOMER_KEY,
+        JSON.stringify({
+          name: customerName,
+          phone: customerPhone,
+          email: customerEmail,
+          city: customerCity,
+          address: customerAddress,
+        })
+      );
+    } catch {
+      // ignorar si storage está bloqueado
+    }
+  }, [customerName, customerPhone, customerEmail, customerCity, customerAddress]);
 
   useEffect(() => {
     fetchRealInventory();
@@ -372,6 +442,41 @@ export default function Store() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // Sincroniza el carrito guardado con el stock real cuando vuelve el cliente
+  useEffect(() => {
+    if (rows.length === 0 || bag.length === 0) return;
+
+    const stockById = new Map();
+    rows.forEach((r) => {
+      stockById.set(r.id, Number(r.stock) || 0);
+    });
+
+    setBag((prev) => {
+      let changed = false;
+      const synced = prev
+        .map((item) => {
+          if (!item.productId || !stockById.has(item.productId)) return item;
+          const liveStock = stockById.get(item.productId);
+          if (liveStock <= 0) {
+            changed = true;
+            return null;
+          }
+          if (item.qty > liveStock || item.maxStock !== liveStock) {
+            changed = true;
+            return {
+              ...item,
+              qty: Math.min(item.qty, liveStock),
+              maxStock: liveStock,
+            };
+          }
+          return item;
+        })
+        .filter(Boolean);
+
+      return changed ? synced : prev;
+    });
+  }, [rows]);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -683,7 +788,8 @@ export default function Store() {
   }
 
   async function processCheckout(method) {
-    if (bag.length === 0 || submitting) return;
+    // Bloqueo doble contra clics repetidos o envíos duplicados
+    if (bag.length === 0 || submitting || checkoutLockRef.current) return;
 
     if (!customerName.trim()) {
       setFeedbackMsg("Por favor ingresa tu nombre completo para preparar tu envío.");
@@ -698,11 +804,13 @@ export default function Store() {
       return;
     }
 
+    checkoutLockRef.current = true;
     setSubmitting(true);
     setFeedbackMsg("");
 
     const currentItems = [...bag];
     const currentSubtotal = subtotal;
+    const referenceCode = `LB-${Date.now().toString().slice(-6)}`;
 
     const itemsPayload = currentItems.map((i) => ({
       product_id: i.productId,
@@ -711,15 +819,15 @@ export default function Store() {
       label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
     }));
 
-    let orderTag = "";
+    let orderTag = ` #${referenceCode}`;
     try {
       const { data, error } = await supabase.rpc("create_web_order", {
         p_customer_name: customerName.trim(),
         p_customer_phone: customerPhone.trim(),
         p_customer_city: customerCity.trim(),
         p_delivery_address: customerEmail.trim()
-          ? `${customerAddress.trim()} | Correo: ${customerEmail.trim()}`
-          : customerAddress.trim(),
+          ? `${customerAddress.trim()} | Correo: ${customerEmail.trim()} | Ref: ${referenceCode}`
+          : `${customerAddress.trim()} | Ref: ${referenceCode}`,
         p_payment_method: method,
         p_items: itemsPayload,
       });
@@ -729,6 +837,29 @@ export default function Store() {
       }
     } catch (err) {
       console.warn("Pedido enviado directo a canal de confirmación:", err);
+    }
+
+    // Disparo silencioso a Edge Function de correos (si está configurada en Supabase)
+    try {
+      supabase.functions
+        .invoke("send-order-email", {
+          body: {
+            orderTag,
+            method,
+            subtotal: currentSubtotal,
+            customer: {
+              name: customerName.trim(),
+              phone: customerPhone.trim(),
+              email: customerEmail.trim(),
+              city: customerCity.trim(),
+              address: customerAddress.trim(),
+            },
+            items: currentItems,
+          },
+        })
+        .catch(() => {});
+    } catch {
+      // Si aún no existe la Edge Function, continúa sin interrumpir
     }
 
     const waUrl = buildWhatsAppOrderUrl(
@@ -745,9 +876,17 @@ export default function Store() {
       method
     );
 
+    // Vacía el carrito y localStorage una sola vez para evitar ventas duplicadas
     setBag([]);
+    try {
+      localStorage.removeItem(STORAGE_BAG_KEY);
+    } catch {
+      // ignorar
+    }
+
     fetchRealInventory(true);
     setSubmitting(false);
+    checkoutLockRef.current = false;
 
     setOrderSummary({
       orderTag,
@@ -1374,8 +1513,8 @@ export default function Store() {
                       marginBottom: 16,
                     }}
                   >
-                    Usa los botones de abajo para completar tu pago y enviar el
-                    respaldo automático a WhatsApp y correo electrónico:
+                    Tu orden ya quedó reservada una sola vez. Usa los enlaces de
+                    abajo si necesitas volver a abrir el pago o tu respaldo:
                   </p>
 
                   <div
@@ -1416,7 +1555,7 @@ export default function Store() {
                     >
                       {orderSummary.method === "PayPal"
                         ? "2. ENVIAR ORDEN A WHATSAPP LaBody"
-                        : "ENVIAR PEDIDO POR WHATSAPP"}
+                        : "ABRIR PEDIDO EN WHATSAPP"}
                     </a>
 
                     <a
@@ -1594,9 +1733,9 @@ export default function Store() {
                       lineHeight: 1.55,
                     }}
                   >
+                    <div>✓ Tu carrito se guarda automáticamente</div>
                     <div>✓ Reserva inmediata de tu prenda al confirmar</div>
                     <div>✓ Envíos seguros a todo el Ecuador</div>
-                    <div>✓ Atención personalizada por WhatsApp</div>
                   </div>
                 </>
               )}
