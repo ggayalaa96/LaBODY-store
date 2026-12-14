@@ -815,10 +815,10 @@ export default function Store() {
           <div className="lb-hero-copy">
             <span className="lb-hero-eyebrow">LaBody · Ecuador</span>
             <h1 className="lb-hero-title">
-              LA SILUETA PERFECTA — COLECCIÓN BODYS
+              ESSENTIALS COLLECTION
             </h1>
             <p className="lb-hero-subtitle">
-              Básicos atemporales diseñados para realzar tu figura.
+              Elegancia, comodidad y estilo.
             </p>
             <button
               className="lb-btn-whatsapp"
