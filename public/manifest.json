@@ -1,0 +1,15 @@
+{
+  "short_name": "LaBody",
+  "name": "LaBody Ecuador",
+  "icons": [
+    {
+      "src": "/logo-app.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#ffffff",
+  "theme_color": "#1c2b21",
+  "display": "standalone"
+}
