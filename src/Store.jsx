@@ -162,12 +162,6 @@ function getSizeRank(sizeName) {
   return idx !== -1 ? idx : SIZE_PRIORITY.length;
 }
 
-/**
- * Componente inteligente:
- * - Si el color tiene su propia foto subida, la muestra tal cual.
- * - Si solo subiste 1 foto base del modelo, tiñe automáticamente la prenda al color elegido
- *   protegiendo el tono de piel de la modelo y el fondo claro.
- */
 function DynamicGarmentPhoto({
   exactPhoto,
   basePhoto,
@@ -210,7 +204,6 @@ function DynamicGarmentPhoto({
         const data = imageData.data;
         const target = hexToRgb(targetHex);
 
-        // Detectar color de fondo en las esquinas superiores para no teñir la pared
         const corners = [
           0,
           (w - 1) * 4,
@@ -234,14 +227,12 @@ function DynamicGarmentPhoto({
           const g = data[i + 1];
           const b = data[i + 2];
 
-          // 1. Proteger fondo (cercano al color de las esquinas o blanco puro de estudio)
           const distBg =
             Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
           if (distBg < 36 || (r > 242 && g > 242 && b > 242)) {
             continue;
           }
 
-          // 2. Proteger tonos de piel (espacio YCbCr) para mantener natural a la modelo
           const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
           const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
           const isSkin =
@@ -257,13 +248,11 @@ function DynamicGarmentPhoto({
             continue;
           }
 
-          // 3. Proteger cabello muy oscuro / sombras profundas
           const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
           if (lum < 0.14) {
             continue;
           }
 
-          // 4. Aplicar tinte textil conservando luces, pliegues y textura de la tela
           const shade = Math.min(1.18, lum / 0.84);
           const blend = 0.88;
 
@@ -764,7 +753,10 @@ export default function Store() {
       </header>
 
       <section className="lb-split-hero">
-        <div className="lb-split-hero-inner">
+        <div
+          className="lb-split-hero-inner"
+          style={{ "--hero-img": "url('/hero-portada.jpg')" }}
+        >
           <div className="lb-hero-copy">
             <span className="lb-hero-eyebrow">LaBODY · Ecuador</span>
             <h1 className="lb-hero-title">
@@ -1263,3 +1255,72 @@ export default function Store() {
           <div
             className="lb-mobile-drawer"
             onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                borderBottom: "1px solid var(--border-light)",
+                paddingBottom: 14,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: "var(--serif)",
+                  fontSize: 22,
+                  letterSpacing: "0.1em",
+                }}
+              >
+                LaBODY
+              </span>
+              <button
+                style={{
+                  background: "none",
+                  border: "none",
+                  fontSize: 16,
+                  cursor: "pointer",
+                }}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            {["COLECCIÓN", "DISPONIBLES"].map((tab) => (
+              <button
+                key={tab}
+                className={`lb-nav-btn ${activeNav === tab ? "active" : ""}`}
+                style={{ textAlign: "left", fontSize: 12 }}
+                onClick={() => {
+                  setActiveNav(tab);
+                  setMobileMenuOpen(false);
+                }}
+              >
+                {tab}
+              </button>
+            ))}
+
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}`}
+              target="_blank"
+              rel="noreferrer"
+              className="lb-nav-btn"
+              style={{ textDecoration: "none", fontSize: 12 }}
+            >
+              ASESORÍA WHATSAPP
+            </a>
+          </div>
+        </div>
+      )}
+
+      <footer className="lb-footer">
+        <div className="lb-footer-brand">LaBODY</div>
+        <div className="lb-footer-copy">
+          © {new Date().getFullYear()} LaBODY Ecuador · Todos los derechos
+          reservados
+        </div>
+      </footer>
+    </div>
+  );
+}
