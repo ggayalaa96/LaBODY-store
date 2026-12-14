@@ -3,13 +3,13 @@
   "name": "LaBody Ecuador",
   "icons": [
     {
-      "src": "/logo-app.png",
-      "type": "image/png",
+      "src": "/logo-app.jpg",
+      "type": "image/jpeg",
       "sizes": "512x512"
     }
   ],
   "start_url": "/",
   "background_color": "#ffffff",
-  "theme_color": "#1c2b21",
+  "theme_color": "#103d22",
   "display": "standalone"
 }
