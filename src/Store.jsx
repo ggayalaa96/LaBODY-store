@@ -746,7 +746,7 @@ export default function Store() {
             <span
               className="lb-brand-mobile-lb"
               style={{
-                fontSize: 22,
+                fontSize: 24,
                 color: "var(--ink-primary)",
                 letterSpacing: "0.08em",
               }}
@@ -756,32 +756,6 @@ export default function Store() {
           </div>
 
           <div className="lb-header-icons">
-            <a
-              href={INSTAGRAM_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="lb-icon-btn"
-              aria-label="Instagram"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-              </svg>
-            </a>
-
-            <a
-              href={`https://wa.me/${WHATSAPP_NUMBER}`}
-              target="_blank"
-              rel="noreferrer"
-              className="lb-icon-btn"
-              aria-label="WhatsApp"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-              </svg>
-            </a>
-
             <button
               className="lb-icon-btn"
               onClick={() => setSearchOpen((v) => !v)}
@@ -844,8 +818,7 @@ export default function Store() {
               LA SILUETA PERFECTA — COLECCIÓN BODYS
             </h1>
             <p className="lb-hero-subtitle">
-              Diseño editorial, ajuste impecable y disponibilidad actualizada en
-              tiempo real desde nuestro inventario.
+              Básicos atemporales diseñados para realzar tu figura.
             </p>
             <button
               className="lb-btn-whatsapp"
@@ -868,7 +841,7 @@ export default function Store() {
               LaBody
             </div>
             <div className="lb-hero-monogram-sub">
-              LaBody · Essentials Collection
+              Essentials Collection
             </div>
           </div>
         </div>
@@ -878,7 +851,7 @@ export default function Store() {
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">NUESTROS MODELOS</h2>
           <p className="lb-section-sub">
-            Stock real conectado · Elige tu talla y color
+            Elige tu talla y color favorito
           </p>
         </div>
 
@@ -898,7 +871,7 @@ export default function Store() {
 
         {loading ? (
           <p style={{ textAlign: "center", padding: "40px 0", color: "#888" }}>
-            Cargando inventario...
+            Cargando colección...
           </p>
         ) : filteredProducts.length === 0 ? (
           <p style={{ textAlign: "center", padding: "40px 0", color: "#888" }}>
@@ -1440,6 +1413,39 @@ export default function Store() {
 
       <footer className="lb-footer">
         <div className="lb-footer-brand">LaBody</div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: 18,
+            margin: "12px 0 14px",
+          }}
+        >
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="lb-icon-btn"
+            aria-label="Instagram"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+            </svg>
+          </a>
+          <a
+            href={`https://wa.me/${WHATSAPP_NUMBER}`}
+            target="_blank"
+            rel="noreferrer"
+            className="lb-icon-btn"
+            aria-label="WhatsApp"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+          </a>
+        </div>
         <div className="lb-footer-copy">
           © {new Date().getFullYear()} LaBody Ecuador · Todos los derechos
           reservados
