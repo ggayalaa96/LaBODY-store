@@ -10,6 +10,14 @@ const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
 
+const SIZE_CHART = [
+  { size: "XS", chest: "74 – 81", waist: "56 – 62", hip: "80 – 87" },
+  { size: "S", chest: "82 – 89", waist: "63 – 70", hip: "88 – 95" },
+  { size: "M", chest: "90 – 97", waist: "71 – 78", hip: "96 – 103" },
+  { size: "L", chest: "98 – 105", waist: "79 – 86", hip: "104 – 111" },
+  { size: "XL", chest: "106 – 114", waist: "87 – 96", hip: "112 – 120" },
+];
+
 function trackWebEvent(eventType, productName = null, size = null) {
   try {
     let sessionId = sessionStorage.getItem("lb_sid");
@@ -387,6 +395,7 @@ export default function Store() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalColor, setModalColor] = useState("");
   const [modalSize, setModalSize] = useState("");
+  const [showSizeTable, setShowSizeTable] = useState(false);
 
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState(() => {
@@ -693,6 +702,7 @@ export default function Store() {
     setSelectedProduct(product);
     setModalColor(preColor);
     setModalSize(preSize);
+    setShowSizeTable(false);
   }
 
   function addItemToBag(product, color, size) {
@@ -1468,7 +1478,7 @@ export default function Store() {
                 ))}
               </div>
 
-              <div className="lb-size-row">
+              <div className="lb-size-row" style={{ marginBottom: showSizeTable ? 10 : 22 }}>
                 <span style={{ fontSize: 12, fontWeight: 600 }}>Talla:</span>
                 {selectedProduct.sizes.map((sz) => {
                   const variant = selectedProduct.variants.find(
@@ -1491,7 +1501,95 @@ export default function Store() {
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => setShowSizeTable((v) => !v)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    borderBottom: "1px solid var(--ink-secondary)",
+                    color: "var(--ink-secondary)",
+                    fontSize: 11,
+                    cursor: "pointer",
+                    padding: "0 0 1px",
+                    marginLeft: "auto",
+                  }}
+                >
+                  {showSizeTable ? "Ocultar medidas" : "Tabla de tallas"}
+                </button>
               </div>
+
+              {showSizeTable && (
+                <div
+                  style={{
+                    background: "var(--bg-ivory)",
+                    border: "1px solid var(--border-light)",
+                    padding: "10px 12px",
+                    marginBottom: 18,
+                    fontSize: 11,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      color: "var(--ink-muted)",
+                      fontSize: 9.5,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      marginBottom: 6,
+                    }}
+                  >
+                    <span>Medidas en cm</span>
+                    <span>Contorno</span>
+                  </div>
+                  <table
+                    style={{
+                      width: "100%",
+                      borderCollapse: "collapse",
+                      textAlign: "center",
+                    }}
+                  >
+                    <thead>
+                      <tr
+                        style={{
+                          borderBottom: "1px solid var(--border-light)",
+                          fontSize: 9.5,
+                          letterSpacing: "0.1em",
+                          color: "var(--ink-secondary)",
+                        }}
+                      >
+                        <th style={{ textAlign: "left", padding: "4px 2px" }}>TALLA</th>
+                        <th style={{ padding: "4px 2px" }}>PECHO</th>
+                        <th style={{ padding: "4px 2px" }}>CINTURA</th>
+                        <th style={{ padding: "4px 2px" }}>CADERA</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {SIZE_CHART.map((row) => (
+                        <tr
+                          key={row.size}
+                          style={{
+                            borderBottom: "1px solid rgba(0,0,0,0.04)",
+                            background:
+                              modalSize === row.size
+                                ? "rgba(35, 56, 39, 0.08)"
+                                : "transparent",
+                            fontWeight: modalSize === row.size ? 600 : 400,
+                          }}
+                        >
+                          <td style={{ textAlign: "left", padding: "5px 2px", fontWeight: 600 }}>
+                            {row.size}
+                          </td>
+                          <td style={{ padding: "5px 2px" }}>{row.chest}</td>
+                          <td style={{ padding: "5px 2px" }}>{row.waist}</td>
+                          <td style={{ padding: "5px 2px" }}>{row.hip}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               <div className="lb-modal-cta-stack">
                 <button
@@ -1607,7 +1705,7 @@ export default function Store() {
                           alignItems: "center",
                         }}
                       >
-                        1. IR A PAGAR CON PAYPAL (${orderSummary.subtotal.toFixed(2)})
+1. IR A PAGAR CON PAYPAL (${orderSummary.subtotal.toFixed(2)})
                       </a>
                     )}
 
