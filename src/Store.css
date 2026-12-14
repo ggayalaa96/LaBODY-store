@@ -200,25 +200,27 @@ html, body, #root {
   outline: none;
 }
 
-/* --- SPLIT HERO DESKTOP --- */
+/* --- SPLIT HERO DESKTOP CON FOTO DE FONDO --- */
 .lb-split-hero {
   background: var(--bg-sand);
   width: 100%;
   border-bottom: 1px solid var(--border-light);
+  overflow: hidden;
 }
 
 .lb-split-hero-inner {
-  max-width: 1400px;
+  max-width: 1320px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: 1.05fr 0.95fr;
   align-items: center;
-  min-height: 360px;
-  padding: 0 40px;
+  min-height: 430px;
+  padding: 0 48px;
 }
 
 .lb-hero-copy {
-  padding: 48px 32px 48px 16px;
+  padding: 52px 36px 52px 0;
+  z-index: 2;
 }
 
 .lb-hero-eyebrow {
@@ -249,35 +251,46 @@ html, body, #root {
   margin-bottom: 26px;
 }
 
+/* Panel derecho con la foto detalle del broche chocolate */
 .lb-hero-monogram-panel {
   height: 100%;
-  min-height: 360px;
+  min-height: 430px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: linear-gradient(155deg, #f3efe6 0%, #e1d8c7 100%);
-  border-left: 1px solid rgba(0, 0, 0, 0.05);
-  padding: 32px;
+  justify-content: flex-end;
+  position: relative;
+  border-left: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 36px 32px;
   text-align: center;
+  background-image: linear-gradient(
+      to top,
+      rgba(26, 20, 16, 0.58) 0%,
+      rgba(26, 20, 16, 0.14) 50%,
+      rgba(26, 20, 16, 0.05) 100%
+    ),
+    url('/hero-portada.jpg');
+  background-size: cover;
+  background-position: center 52%;
 }
 
 .lb-hero-monogram-big {
   font-family: var(--serif);
-  font-size: 88px;
+  font-size: 56px;
   font-weight: 400;
-  letter-spacing: 0.14em;
-  color: var(--brand-olive);
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.94);
   line-height: 1;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
 }
 
 .lb-hero-monogram-sub {
-  font-size: 10px;
+  font-size: 9.5px;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: var(--brand-gold);
-  margin-top: 12px;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 8px;
+  font-weight: 500;
 }
 
 /* --- CATALOG SECTION --- */
@@ -909,7 +922,7 @@ html, body, #root {
 
   .lb-split-hero-inner {
     max-width: 1320px;
-    min-height: 400px;
+    min-height: 440px;
     padding: 0 48px;
   }
 
@@ -931,7 +944,7 @@ html, body, #root {
   }
 
   .lb-hero-monogram-panel {
-    min-height: 400px;
+    min-height: 440px;
   }
 
   .lb-catalog-section {
@@ -975,7 +988,6 @@ html, body, #root {
     margin-bottom: 14px;
   }
 
-  /* Tipografía editorial refinada para los modelos en computadora */
   .lb-card-name-line {
     font-family: var(--serif);
     font-size: 17px;
@@ -1019,7 +1031,6 @@ html, body, #root {
     padding: 10px 12px;
   }
 
-  /* Modal de producto amplio y editorial en computadora */
   .lb-modal {
     max-width: 960px;
     grid-template-columns: 1.05fr 0.95fr;
@@ -1091,11 +1102,11 @@ html, body, #root {
 
   .lb-split-hero-inner {
     padding: 0 28px;
-    min-height: 320px;
+    min-height: 340px;
   }
 
   .lb-hero-monogram-panel {
-    min-height: 320px;
+    min-height: 340px;
   }
 
   .lb-catalog-section {
@@ -1138,10 +1149,18 @@ html, body, #root {
     padding: 10px 16px;
   }
 
+  /* Foto de fondo en celular con velo arena translúcido para contraste perfecto */
   .lb-split-hero-inner {
     grid-template-columns: 1fr;
-    min-height: auto;
-    padding: 28px 18px;
+    min-height: 340px;
+    padding: 44px 20px;
+    background-image: linear-gradient(
+        rgba(234, 228, 215, 0.80),
+        rgba(234, 228, 215, 0.87)
+      ),
+      url('/hero-portada.jpg');
+    background-size: cover;
+    background-position: center 50%;
   }
 
   .lb-hero-copy {
@@ -1190,7 +1209,6 @@ html, body, #root {
     gap: 22px 12px;
   }
 
-  /* En pantallas táctiles ocultamos el hover flotante y dejamos el toque directo al modal */
   .lb-card-overlay-actions {
     display: none;
   }
