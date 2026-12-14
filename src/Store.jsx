@@ -458,6 +458,29 @@ export default function Store() {
       });
   }, [rows]);
 
+  // Helper: obtiene los colores válidos según la talla seleccionada y la pestaña activa
+  function getMatchingColors(product) {
+    const q = search.trim().toLowerCase();
+    const colorMatchesSearch = q
+      ? product.colors.filter((c) => c.toLowerCase().includes(q))
+      : [];
+
+    return product.colors.filter((c) => {
+      if (colorMatchesSearch.length > 0 && !colorMatchesSearch.includes(c)) {
+        return false;
+      }
+      if (selectedSizeFilter !== "TODAS") {
+        return product.variants.some(
+          (v) => v.color === c && v.size === selectedSizeFilter && v.stock > 0
+        );
+      }
+      if (activeNav === "DISPONIBLES") {
+        return (product.stockByColor[c] || 0) > 0;
+      }
+      return true;
+    });
+  }
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       if (activeNav === "DISPONIBLES" && p.totalStock <= 0) return false;
@@ -479,13 +502,30 @@ export default function Store() {
   }, [products, activeNav, selectedSizeFilter, search]);
 
   function openProductModal(product) {
-    const preColor = activeCardColor[product.key] || product.colors[0] || "";
-    const inStockVariant = product.variants.find(
-      (v) => v.color === preColor && v.stock > 0
-    );
+    const matchingColors = getMatchingColors(product);
+    const savedColor = activeCardColor[product.key];
+    const preColor =
+      savedColor && matchingColors.includes(savedColor)
+        ? savedColor
+        : matchingColors[0] || product.colors[0] || "";
+
+    const preSize =
+      selectedSizeFilter !== "TODAS" &&
+      product.variants.some(
+        (v) =>
+          v.color === preColor &&
+          v.size === selectedSizeFilter &&
+          v.stock > 0
+      )
+        ? selectedSizeFilter
+        : product.variants.find((v) => v.color === preColor && v.stock > 0)
+            ?.size ||
+          product.sizes[0] ||
+          "M";
+
     setSelectedProduct(product);
     setModalColor(preColor);
-    setModalSize(inStockVariant?.size || product.sizes[0] || "M");
+    setModalSize(preSize);
   }
 
   function addItemToBag(product, color, size) {
@@ -513,7 +553,7 @@ export default function Store() {
       if (exists) {
         if (exists.qty + 1 > maxStock) {
           setFeedbackMsg(
-            `Solo quedan ${maxStock} unidad(es) de ${product.model} (${size} · ${color}).`
+            `Has alcanzado el máximo disponible para ${product.model} (${size} · ${color}).`
           );
           return prev;
         }
@@ -552,7 +592,7 @@ export default function Store() {
           const nextQty = i.qty + delta;
           if (delta > 0 && i.maxStock && nextQty > i.maxStock) {
             setFeedbackMsg(
-              `Stock máximo alcanzado (${i.maxStock} disp.) para ${i.model}.`
+              `Has alcanzado el máximo disponible para ${i.model}.`
             );
             return i;
           }
@@ -626,7 +666,7 @@ export default function Store() {
     } catch (err) {
       console.error("Error registrando pedido:", err);
       setFeedbackMsg(
-        err?.message || "No se pudo reservar el pedido. Verifica el stock disponible."
+        err?.message || "No se pudo reservar el pedido. Verifica la disponibilidad."
       );
       fetchRealInventory(true);
     } finally {
@@ -645,6 +685,12 @@ export default function Store() {
       selectedProduct.priceByColor[modalColor] ||
       selectedProduct.basePrice
     : 0;
+
+  const modalDisplayColors = selectedProduct
+    ? selectedSizeFilter !== "TODAS" || activeNav === "DISPONIBLES"
+      ? getMatchingColors(selectedProduct)
+      : selectedProduct.colors
+    : [];
 
   return (
     <div>
@@ -821,8 +867,18 @@ export default function Store() {
         ) : (
           <div className="lb-grid">
             {filteredProducts.map((product) => {
+              const matchingColors = getMatchingColors(product);
+              const visibleColors =
+                selectedSizeFilter !== "TODAS" || activeNav === "DISPONIBLES"
+                  ? matchingColors
+                  : product.colors;
+
+              const savedColor = activeCardColor[product.key];
               const currentColor =
-                activeCardColor[product.key] || product.colors[0] || "";
+                savedColor && visibleColors.includes(savedColor)
+                  ? savedColor
+                  : visibleColors[0] || product.colors[0] || "";
+
               const exactPhoto = product.photosByColor[currentColor] || "";
               const basePhoto = product.defaultPhoto || "";
               const hasAnyPhoto = Boolean(exactPhoto || basePhoto);
@@ -836,6 +892,12 @@ export default function Store() {
                   (v) => v.color === currentColor && v.size === sz && v.stock > 0
                 )
               );
+
+              const preferredQuickSize =
+                selectedSizeFilter !== "TODAS" &&
+                availableSizesForColor.includes(selectedSizeFilter)
+                  ? selectedSizeFilter
+                  : availableSizesForColor[0] || product.sizes[0];
 
               return (
                 <article
@@ -890,7 +952,7 @@ export default function Store() {
                             addItemToBag(
                               product,
                               currentColor,
-                              availableSizesForColor[0] || product.sizes[0]
+                              preferredQuickSize
                             )
                           }
                         >
@@ -914,7 +976,7 @@ export default function Store() {
                     className="lb-swatches"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {product.colors.map((c) => (
+                    {visibleColors.map((c) => (
                       <button
                         key={c}
                         type="button"
@@ -1009,7 +1071,10 @@ export default function Store() {
                 Color: <strong>{modalColor}</strong>
               </div>
               <div className="lb-swatches" style={{ marginBottom: 16 }}>
-                {selectedProduct.colors.map((c) => (
+                {(modalDisplayColors.length > 0
+                  ? modalDisplayColors
+                  : selectedProduct.colors
+                ).map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -1025,12 +1090,21 @@ export default function Store() {
                     }}
                     onClick={() => {
                       setModalColor(c);
-                      const firstAvail = selectedProduct.variants.find(
-                        (v) => v.color === c && v.stock > 0
-                      );
-                      setModalSize(
-                        firstAvail?.size || selectedProduct.sizes[0] || "M"
-                      );
+                      const preferredSz =
+                        selectedSizeFilter !== "TODAS" &&
+                        selectedProduct.variants.some(
+                          (v) =>
+                            v.color === c &&
+                            v.size === selectedSizeFilter &&
+                            v.stock > 0
+                        )
+                          ? selectedSizeFilter
+                          : selectedProduct.variants.find(
+                              (v) => v.color === c && v.stock > 0
+                            )?.size ||
+                            selectedProduct.sizes[0] ||
+                            "M";
+                      setModalSize(preferredSz);
                     }}
                   />
                 ))}
@@ -1052,7 +1126,7 @@ export default function Store() {
                       }`}
                       onClick={() => setModalSize(sz)}
                     >
-                      {sz} {hasStock ? `(${variant.stock})` : ""}
+                      {sz}
                     </button>
                   );
                 })}
