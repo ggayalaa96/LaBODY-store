@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import "./Store.css";
 
 const WHATSAPP_NUMBER = "593963223306";
+const LABODY_EMAIL = "labodyecuador@outlook.com";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
 const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
@@ -344,12 +345,16 @@ export default function Store() {
 
   const [bagOpen, setBagOpen] = useState(false);
   const [bag, setBag] = useState([]);
+  const [toastMsg, setToastMsg] = useState("");
+
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [customerCity, setCustomerCity] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
+  const [orderSummary, setOrderSummary] = useState(null);
 
   useEffect(() => {
     fetchRealInventory();
@@ -367,6 +372,12 @@ export default function Store() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = setTimeout(() => setToastMsg(""), 2800);
+    return () => clearTimeout(t);
+  }, [toastMsg]);
 
   async function fetchRealInventory(silent = false) {
     if (!silent) setLoading(true);
@@ -542,7 +553,7 @@ export default function Store() {
 
     const maxStock = variant?.stock ?? 0;
     if (maxStock <= 0) {
-      setFeedbackMsg("Esta talla y color acaban de agotarse.");
+      setToastMsg("Esta talla y color acaban de agotarse.");
       return;
     }
 
@@ -554,12 +565,16 @@ export default function Store() {
 
     setFeedbackMsg("");
 
+    const alreadyInBag = bag.find((i) => i.itemKey === itemKey);
+    if (alreadyInBag && alreadyInBag.qty + 1 > maxStock) {
+      setToastMsg(`Ya tienes la última pieza disponible en tu carrito.`);
+      setSelectedProduct(null);
+      return;
+    }
+
     setBag((prev) => {
       const exists = prev.find((i) => i.itemKey === itemKey);
       if (exists) {
-        if (exists.qty + 1 > maxStock) {
-          return prev;
-        }
         return prev.map((i) =>
           i.itemKey === itemKey ? { ...i, qty: i.qty + 1, maxStock } : i
         );
@@ -582,8 +597,9 @@ export default function Store() {
         },
       ];
     });
+
     setSelectedProduct(null);
-    setBagOpen(true);
+    setToastMsg(`✓ ${product.displayName} (${size}) agregado al carrito`);
   }
 
   function updateQty(itemKey, delta) {
@@ -605,6 +621,67 @@ export default function Store() {
   const totalBagCount = bag.reduce((acc, i) => acc + i.qty, 0);
   const subtotal = bag.reduce((acc, i) => acc + i.price * i.qty, 0);
 
+  function buildWhatsAppOrderUrl(orderTag, itemsList, totalAmount, methodLabel) {
+    const lines = itemsList.map(
+      (i) =>
+        `• ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}) - $${(
+          i.price * i.qty
+        ).toFixed(2)}`
+    );
+
+    const msg = [
+      `Hola *LaBody.EC*, quiero confirmar mi pedido${orderTag}:`,
+      ``,
+      ...lines,
+      ``,
+      `*Total:* $${totalAmount.toFixed(2)}`,
+      `*Método de pago:* ${methodLabel}`,
+      `*Nombre:* ${customerName.trim()}`,
+      `*WhatsApp:* ${customerPhone.trim()}`,
+      customerEmail.trim() ? `*Correo:* ${customerEmail.trim()}` : "",
+      customerCity.trim() ? `*Ciudad:* ${customerCity.trim()}` : "",
+      customerAddress.trim() ? `*Dirección:* ${customerAddress.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  }
+
+  function buildEmailOrderUrl(orderTag, itemsList, totalAmount, methodLabel) {
+    const lines = itemsList.map(
+      (i) =>
+        `- ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}): $${(
+          i.price * i.qty
+        ).toFixed(2)}`
+    );
+
+    const subject = `Pedido LaBody.EC${orderTag} - ${customerName.trim()}`;
+    const body = [
+      `Resumen de pedido LaBody.EC${orderTag}`,
+      ``,
+      ...lines,
+      ``,
+      `Total: $${totalAmount.toFixed(2)}`,
+      `Método de pago: ${methodLabel}`,
+      `Cliente: ${customerName.trim()}`,
+      `WhatsApp: ${customerPhone.trim()}`,
+      customerEmail.trim() ? `Correo cliente: ${customerEmail.trim()}` : "",
+      customerCity.trim() ? `Ciudad: ${customerCity.trim()}` : "",
+      customerAddress.trim() ? `Dirección: ${customerAddress.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const recipients = [LABODY_EMAIL, customerEmail.trim()]
+      .filter(Boolean)
+      .join(",");
+
+    return `mailto:${recipients}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
+  }
+
   async function processCheckout(method) {
     if (bag.length === 0 || submitting) return;
 
@@ -616,71 +693,75 @@ export default function Store() {
       setFeedbackMsg("Por favor ingresa tu número de WhatsApp para coordinar la entrega.");
       return;
     }
+    if (method === "PayPal" && !customerEmail.trim()) {
+      setFeedbackMsg("Por favor ingresa tu correo electrónico para enviarte tu comprobante de compra.");
+      return;
+    }
 
     setSubmitting(true);
     setFeedbackMsg("");
 
-    const itemsPayload = bag.map((i) => ({
+    const currentItems = [...bag];
+    const currentSubtotal = subtotal;
+
+    const itemsPayload = currentItems.map((i) => ({
       product_id: i.productId,
       qty: i.qty,
       price: i.price,
       label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
     }));
 
+    let orderTag = "";
     try {
       const { data, error } = await supabase.rpc("create_web_order", {
         p_customer_name: customerName.trim(),
         p_customer_phone: customerPhone.trim(),
         p_customer_city: customerCity.trim(),
-        p_delivery_address: customerAddress.trim(),
+        p_delivery_address: customerEmail.trim()
+          ? `${customerAddress.trim()} | Correo: ${customerEmail.trim()}`
+          : customerAddress.trim(),
         p_payment_method: method,
         p_items: itemsPayload,
       });
 
-      if (error) throw error;
-
-      const orderTag = data?.order_number ? ` #${data.order_number}` : "";
-      const lines = bag.map(
-        (i) =>
-          `• ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}) - $${(
-            i.price * i.qty
-          ).toFixed(2)}`
-      );
-
-      setBag([]);
-      setBagOpen(false);
-      fetchRealInventory(true);
-
-      if (method === "PayPal") {
-        window.open(`${PAYPAL_ME_URL}/${subtotal.toFixed(2)}`, "_blank");
-      } else {
-        const msg = [
-          `Hola *LaBody.EC*, quiero confirmar mi pedido${orderTag}:`,
-          ``,
-          ...lines,
-          ``,
-          `*Total:* $${subtotal.toFixed(2)}`,
-          `*Nombre:* ${customerName.trim()}`,
-          `*WhatsApp:* ${customerPhone.trim()}`,
-          customerCity.trim() ? `*Ciudad:* ${customerCity.trim()}` : "",
-          customerAddress.trim() ? `*Dirección:* ${customerAddress.trim()}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n");
-
-        window.open(
-          `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,
-          "_blank"
-        );
+      if (!error && data?.order_number) {
+        orderTag = ` #${data.order_number}`;
       }
     } catch (err) {
-      console.error("Error registrando pedido:", err);
-      setFeedbackMsg(
-        err?.message || "No se pudo reservar el pedido. Verifica la disponibilidad."
-      );
-      fetchRealInventory(true);
-    } finally {
-      setSubmitting(false);
+      console.warn("Pedido enviado directo a canal de confirmación:", err);
+    }
+
+    const waUrl = buildWhatsAppOrderUrl(
+      orderTag,
+      currentItems,
+      currentSubtotal,
+      method
+    );
+    const paypalUrl = `${PAYPAL_ME_URL}/${currentSubtotal.toFixed(2)}`;
+    const mailUrl = buildEmailOrderUrl(
+      orderTag,
+      currentItems,
+      currentSubtotal,
+      method
+    );
+
+    setBag([]);
+    fetchRealInventory(true);
+    setSubmitting(false);
+
+    setOrderSummary({
+      orderTag,
+      method,
+      subtotal: currentSubtotal,
+      waUrl,
+      paypalUrl,
+      mailUrl,
+    });
+
+    if (method === "WhatsApp") {
+      window.location.href = waUrl;
+    } else if (method === "PayPal") {
+      window.location.href = paypalUrl;
     }
   }
 
@@ -708,6 +789,51 @@ export default function Store() {
         <strong>Envíos a todo el Ecuador</strong> · Compra en línea o vía
         WhatsApp
       </div>
+
+      {toastMsg && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 22,
+            left: "50%",
+            transform: "translateX(-50%)",
+            background: "#1c2b21",
+            color: "#ffffff",
+            padding: "11px 18px",
+            fontSize: 12,
+            letterSpacing: "0.04em",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+            boxShadow: "0 8px 24px rgba(0,0,0,0.22)",
+            maxWidth: "92vw",
+          }}
+        >
+          <span>{toastMsg}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setToastMsg("");
+              setOrderSummary(null);
+              setBagOpen(true);
+            }}
+            style={{
+              background: "transparent",
+              border: "1px solid rgba(255,255,255,0.55)",
+              color: "#fff",
+              fontSize: 10.5,
+              padding: "4px 8px",
+              cursor: "pointer",
+              textTransform: "uppercase",
+              letterSpacing: "0.08em",
+              whiteSpace: "nowrap",
+            }}
+          >
+            Ver carrito
+          </button>
+        </div>
+      )}
 
       <header className="lb-header">
         <div className="lb-header-inner">
@@ -779,8 +905,11 @@ export default function Store() {
 
             <button
               className="lb-icon-btn"
-              onClick={() => setBagOpen(true)}
-              aria-label="Bolsa"
+              onClick={() => {
+                setOrderSummary(null);
+                setBagOpen(true);
+              }}
+              aria-label="Carrito"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <path d="M6 7h12l1 13H5L6 7z" />
@@ -979,7 +1108,7 @@ export default function Store() {
                             )
                           }
                         >
-                          AGREGAR A BOLSA +
+                          AGREGAR AL CARRITO +
                         </button>
                         <button
                           className="lb-overlay-btn"
@@ -1166,7 +1295,7 @@ export default function Store() {
                   }
                 >
                   {modalActiveVariant && modalActiveVariant.stock > 0
-                    ? "AGREGAR A MI BOLSA"
+                    ? "AGREGAR AL CARRITO"
                     : "AGOTADO EN ESTE COLOR / TALLA"}
                 </button>
               </div>
@@ -1183,7 +1312,7 @@ export default function Store() {
           <aside className="lb-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="lb-drawer-header">
               <span className="lb-drawer-title">
-                BOLSA DE COMPRAS ({totalBagCount})
+                CARRITO DE COMPRAS ({totalBagCount})
               </span>
               <button
                 style={{
@@ -1215,7 +1344,97 @@ export default function Store() {
                 </div>
               )}
 
-              {bag.length === 0 ? (
+              {orderSummary ? (
+                <div
+                  style={{
+                    background: "#f8f7f4",
+                    border: "1px solid #dedad0",
+                    padding: "18px 16px",
+                    textAlign: "center",
+                    marginTop: 12,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: "#1c2b21",
+                      marginBottom: 8,
+                    }}
+                  >
+                    ¡Pedido{orderSummary.orderTag} registrado!
+                  </div>
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: "#555",
+                      lineHeight: 1.5,
+                      marginBottom: 16,
+                    }}
+                  >
+                    Usa los botones de abajo para completar tu pago y enviar el
+                    respaldo automático a WhatsApp y correo electrónico:
+                  </p>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 10,
+                    }}
+                  >
+                    {orderSummary.method === "PayPal" && (
+                      <a
+                        href={orderSummary.paypalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="lb-btn-paypal"
+                        style={{
+                          textDecoration: "none",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                        }}
+                      >
+                        1. IR A PAGAR CON PAYPAL (${orderSummary.subtotal.toFixed(2)})
+                      </a>
+                    )}
+
+                    <a
+                      href={orderSummary.waUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="lb-btn-whatsapp"
+                      style={{
+                        textDecoration: "none",
+                        display: "flex",
+                        justifyContent: "center",
+                        alignItems: "center",
+                      }}
+                    >
+                      {orderSummary.method === "PayPal"
+                        ? "2. ENVIAR ORDEN A WHATSAPP LaBody"
+                        : "ENVIAR PEDIDO POR WHATSAPP"}
+                    </a>
+
+                    <a
+                      href={orderSummary.mailUrl}
+                      className="lb-nav-btn"
+                      style={{
+                        textDecoration: "none",
+                        border: "1px solid #ccc",
+                        padding: "10px",
+                        fontSize: 11,
+                        textAlign: "center",
+                      }}
+                    >
+                      ✉ ENVIAR COPIA AL CORREO (CLIENTE Y LaBody)
+                    </a>
+                  </div>
+                </div>
+              ) : bag.length === 0 ? (
                 <p
                   style={{
                     color: "#888",
@@ -1224,7 +1443,7 @@ export default function Store() {
                     marginTop: 40,
                   }}
                 >
-                  Tu bolsa de compras está vacía.
+                  Tu carrito de compras está vacío.
                 </p>
               ) : (
                 <>
@@ -1342,6 +1561,16 @@ export default function Store() {
                     />
                     <input
                       className="lb-input"
+                      type="email"
+                      placeholder="Tu correo electrónico (para confirmación)"
+                      value={customerEmail}
+                      onChange={(e) => {
+                        setCustomerEmail(e.target.value);
+                        if (feedbackMsg) setFeedbackMsg("");
+                      }}
+                    />
+                    <input
+                      className="lb-input"
                       placeholder="Ciudad (ej. Guayaquil, Quito...)"
                       value={customerCity}
                       onChange={(e) => setCustomerCity(e.target.value)}
@@ -1373,7 +1602,7 @@ export default function Store() {
               )}
             </div>
 
-            {bag.length > 0 && (
+            {bag.length > 0 && !orderSummary && (
               <div className="lb-drawer-footer">
                 <div className="lb-subtotal-row">
                   <span>Subtotal</span>
