@@ -395,6 +395,7 @@ export default function Store() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalColor, setModalColor] = useState("");
   const [modalSize, setModalSize] = useState("");
+  const [modalAngle, setModalAngle] = useState("front");
   const [showSizeTable, setShowSizeTable] = useState(false);
 
   const [bagOpen, setBagOpen] = useState(false);
@@ -549,7 +550,7 @@ export default function Store() {
       } else {
         const fallback = await supabase
           .from("products")
-          .select("id, name, model, category, size, color, stock, price, image_url")
+          .select("id, name, model, category, size, color, stock, price, image_url, image_url_back")
           .order("id", { ascending: false });
         setRows(fallback.data || []);
       }
@@ -570,6 +571,7 @@ export default function Store() {
       const stock = Number(r.stock) || 0;
       const price = Number(r.price) || 0;
       const photo = String(r.image_url || r.foto_url || "").trim();
+      const photoBack = String(r.image_url_back || "").trim();
 
       if (!map.has(modelName)) {
         map.set(modelName, {
@@ -583,9 +585,11 @@ export default function Store() {
           colorsSet: new Set(),
           sizesSet: new Set(),
           photosByColor: {},
+          backPhotosByColor: {},
           priceByColor: {},
           stockByColor: {},
           defaultPhoto: photo,
+          defaultBackPhoto: photoBack,
         });
       }
 
@@ -605,6 +609,11 @@ export default function Store() {
         if (!group.defaultPhoto) group.defaultPhoto = photo;
       }
 
+      if (photoBack) {
+        group.backPhotosByColor[color] = photoBack;
+        if (!group.defaultBackPhoto) group.defaultBackPhoto = photoBack;
+      }
+
       group.variants.push({
         id: r.id,
         model: modelName,
@@ -614,6 +623,7 @@ export default function Store() {
         stock,
         price: price || group.basePrice,
         photo,
+        photoBack,
       });
     });
 
@@ -702,6 +712,7 @@ export default function Store() {
     setSelectedProduct(product);
     setModalColor(preColor);
     setModalSize(preSize);
+    setModalAngle("front");
     setShowSizeTable(false);
   }
 
@@ -974,6 +985,20 @@ export default function Store() {
       : selectedProduct.colors
     : [];
 
+  const modalFrontExact = selectedProduct
+    ? selectedProduct.photosByColor[modalColor] || ""
+    : "";
+  const modalFrontBase = selectedProduct ? selectedProduct.defaultPhoto || "" : "";
+
+  const modalBackExact = selectedProduct
+    ? selectedProduct.backPhotosByColor[modalColor] || ""
+    : "";
+  const modalBackBase = selectedProduct
+    ? selectedProduct.defaultBackPhoto || ""
+    : "";
+
+  const hasBackAngle = Boolean(modalBackExact || modalBackBase);
+
   return (
     <div>
       <div className="lb-announcement">
@@ -1146,7 +1171,6 @@ export default function Store() {
             className="lb-hero-copy"
             style={{ position: "relative", overflow: "hidden" }}
           >
-            {/* Imagen de fondo suave SOLO en computadora */}
             <div
               className="lb-desktop-hero-bg"
               style={{
@@ -1393,13 +1417,23 @@ export default function Store() {
               ✕
             </button>
 
-            <div className="lb-modal-media">
-              {selectedProduct.photosByColor[modalColor] ||
-              selectedProduct.defaultPhoto ? (
+            <div
+              className="lb-modal-media"
+              style={{ position: "relative" }}
+            >
+              {modalFrontExact || modalFrontBase ? (
                 <DynamicGarmentPhoto
-                  key={`modal-${selectedProduct.key}-${modalColor}`}
-                  exactPhoto={selectedProduct.photosByColor[modalColor] || ""}
-                  basePhoto={selectedProduct.defaultPhoto || ""}
+                  key={`modal-${selectedProduct.key}-${modalColor}-${modalAngle}`}
+                  exactPhoto={
+                    modalAngle === "back" && hasBackAngle
+                      ? modalBackExact
+                      : modalFrontExact
+                  }
+                  basePhoto={
+                    modalAngle === "back" && hasBackAngle
+                      ? modalBackBase
+                      : modalFrontBase
+                  }
                   targetHex={resolveColorHex(modalColor)}
                   alt={`${selectedProduct.displayName} ${modalColor}`}
                   className="lb-photo-fade"
@@ -1425,6 +1459,51 @@ export default function Store() {
                     <div className="lb-stage-color-name">{modalColor}</div>
                   </div>
                   <div className="lb-stage-footer">ECUADOR</div>
+                </div>
+              )}
+
+              {/* Selector discreto de ángulos (Frente / Espalda) */}
+              {hasBackAngle && (
+                <div
+                  style={{
+                    position: "absolute",
+                    bottom: 12,
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    display: "flex",
+                    gap: 8,
+                    background: "rgba(255, 255, 255, 0.92)",
+                    padding: "5px 8px",
+                    border: "1px solid var(--border-light)",
+                    zIndex: 4,
+                  }}
+                >
+                  {[
+                    ["front", "Frente"],
+                    ["back", "Espalda"],
+                  ].map(([angleKey, label]) => {
+                    const active = modalAngle === angleKey;
+                    return (
+                      <button
+                        key={angleKey}
+                        type="button"
+                        onClick={() => setModalAngle(angleKey)}
+                        style={{
+                          background: active ? "var(--brand-olive)" : "transparent",
+                          color: active ? "#ffffff" : "var(--ink-primary)",
+                          border: "none",
+                          padding: "4px 10px",
+                          fontSize: 10,
+                          letterSpacing: "0.12em",
+                          textTransform: "uppercase",
+                          cursor: "pointer",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1458,6 +1537,7 @@ export default function Store() {
                     }}
                     onClick={() => {
                       setModalColor(c);
+                      setModalAngle("front");
                       const preferredSz =
                         selectedSizeFilter !== "TODAS" &&
                         selectedProduct.variants.some(
