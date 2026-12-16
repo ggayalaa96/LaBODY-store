@@ -18,6 +18,22 @@ const SIZE_CHART = [
   { size: "XL", chest: "106 – 114", waist: "87 – 96", hip: "112 – 120" },
 ];
 
+function isHolidaySeason() {
+  const now = new Date();
+  const month = now.getMonth(); // 11 = Diciembre, 0 = Enero
+  const day = now.getDate();
+  return month === 11 || (month === 0 && day <= 1);
+}
+
+const HOLIDAY_SPARKLES = [
+  { left: "8%", top: "16%", size: 11, delay: "0s" },
+  { left: "22%", top: "74%", size: 9, delay: "0.9s" },
+  { left: "44%", top: "14%", size: 13, delay: "1.6s" },
+  { left: "63%", top: "80%", size: 10, delay: "0.4s" },
+  { left: "79%", top: "22%", size: 12, delay: "1.2s" },
+  { left: "91%", top: "68%", size: 9, delay: "2.1s" },
+];
+
 function trackWebEvent(eventType, productName = null, size = null) {
   try {
     let sessionId = sessionStorage.getItem("lb_sid");
@@ -383,6 +399,8 @@ function DynamicGarmentPhoto({
 }
 
 export default function Store() {
+  const holidayActive = isHolidaySeason();
+
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState("COLECCIÓN");
@@ -1001,9 +1019,35 @@ export default function Store() {
 
   return (
     <div>
+      {holidayActive && (
+        <style>{`
+          @keyframes lbHolidayTwinkle {
+            0%, 100% { opacity: 0.18; transform: scale(0.85) rotate(0deg); }
+            50% { opacity: 0.72; transform: scale(1.12) rotate(15deg); }
+          }
+          .lb-holiday-sparkle {
+            position: absolute;
+            color: var(--brand-gold);
+            pointer-events: none;
+            user-select: none;
+            z-index: 1;
+            animation: lbHolidayTwinkle 3.6s ease-in-out infinite;
+          }
+        `}</style>
+      )}
+
       <div className="lb-announcement">
-        <strong>Envíos a todo el Ecuador</strong> · Compra en línea o vía
-        WhatsApp
+        {holidayActive ? (
+          <>
+            <strong>✨ Edición Navidad &amp; Fin de Año</strong> · Envíos a todo
+            el Ecuador
+          </>
+        ) : (
+          <>
+            <strong>Envíos a todo el Ecuador</strong> · Compra en línea o vía
+            WhatsApp
+          </>
+        )}
       </div>
 
       {toastMsg && (
@@ -1165,8 +1209,25 @@ export default function Store() {
       <section className="lb-split-hero">
         <div
           className="lb-split-hero-inner"
-          style={{ "--hero-img": "url('/hero-portada.jpg')" }}
+          style={{ "--hero-img": "url('/hero-portada.jpg')", position: "relative" }}
         >
+          {holidayActive &&
+            HOLIDAY_SPARKLES.map((sp, idx) => (
+              <span
+                key={idx}
+                aria-hidden="true"
+                className="lb-holiday-sparkle"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  fontSize: sp.size,
+                  animationDelay: sp.delay,
+                }}
+              >
+                ✦
+              </span>
+            ))}
+
           <div
             className="lb-hero-copy"
             style={{ position: "relative", overflow: "hidden" }}
@@ -1186,12 +1247,18 @@ export default function Store() {
             />
 
             <div style={{ position: "relative", zIndex: 1 }}>
-              <span className="lb-hero-eyebrow">LaBody · Ecuador</span>
+              <span className="lb-hero-eyebrow">
+                {holidayActive
+                  ? "LaBody · Edición Festiva ✨"
+                  : "LaBody · Ecuador"}
+              </span>
               <h1 className="lb-hero-title">
                 LA SILUETA PERFECTA — COLECCIÓN BODYS
               </h1>
               <p className="lb-hero-subtitle">
-                Elegancia, comodidad y estilo.
+                {holidayActive
+                  ? "Brilla en Navidad y Fin de Año con elegancia y estilo."
+                  : "Elegancia, comodidad y estilo."}
               </p>
               <button
                 className="lb-btn-whatsapp"
@@ -1215,7 +1282,7 @@ export default function Store() {
               LaBody
             </div>
             <div className="lb-hero-monogram-sub">
-              Essentials Collection
+              {holidayActive ? "Holiday Edition ✨" : "Essentials Collection"}
             </div>
           </div>
         </div>
