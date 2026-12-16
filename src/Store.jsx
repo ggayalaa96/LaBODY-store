@@ -2264,21 +2264,9 @@ export default function Store() {
             : undefined
         }
       >
-        <div className="lb-footer-brand">LaBody</div>
-        {holidayActive && (
-          <div
-            style={{
-              fontSize: "10.5px",
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: "#7a232b",
-              fontWeight: 600,
-              marginTop: "2px",
-            }}
-          >
-            Especial Navidad &amp; Fin de Año ✨
-          </div>
-        )}
+        <div className="lb-footer-brand">
+          LaBody{holidayActive ? " · Especial Navidad & Fin de Año ✨" : ""}
+        </div>
         <div
           style={{
             display: "flex",
