@@ -1484,7 +1484,7 @@ export default function Store() {
               </span>
               <h1 className="lb-hero-title">
                 {holidayActive
-                  ? "BRILLA EN NAVIDAD Y FIN DE AÑO — COLECCIÓN BODYS"
+                  ? "ESPECIAL FIESTAS — BRILLA EN NAVIDAD Y FIN DE AÑO"
                   : "LA SILUETA PERFECTA — COLECCIÓN BODYS"}
               </h1>
               <p className="lb-hero-subtitle">
@@ -1544,7 +1544,7 @@ export default function Store() {
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">
             {holidayActive
-              ? "🎄 ESPECIAL FIESTAS · NUESTROS MODELOS ✨"
+              ? "COLECCIÓN BODYS"
               : "NUESTROS MODELOS"}
           </h2>
           <p className="lb-section-sub">
