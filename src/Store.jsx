@@ -414,6 +414,15 @@ function DynamicGarmentPhoto({
 
 export default function Store() {
   const holidayActive = isHolidaySeason();
+  const [showSnow, setShowSnow] = useState(holidayActive);
+
+  useEffect(() => {
+    if (!holidayActive) return;
+    const timer = setTimeout(() => {
+      setShowSnow(false);
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [holidayActive]);
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1090,8 +1099,8 @@ export default function Store() {
         `}</style>
       )}
 
-      {/* Lluvia navideña de copos y destellos hasta el 01 de enero */}
-      {holidayActive && (
+      {/* Lluvia navideña de copos y destellos durante los primeros 15 segundos */}
+      {showSnow && (
         <div className="lb-snow-layer" aria-hidden="true">
           {SNOW_FLAKES.map((flake, idx) => (
             <span
