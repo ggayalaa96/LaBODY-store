@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import PayPhoneBox from "./PayPhoneBox";
 import "./Store.css";
 
 const WHATSAPP_NUMBER = "593963223306";
 const LABODY_EMAIL = "labodyecuador@outlook.com";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
+const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
@@ -74,7 +74,7 @@ function calculateShippingInfo(rawCity = "") {
 
 function isHolidaySeason() {
   const now = new Date();
-  const month = now.getMonth();
+  const month = now.getMonth(); // 11 = Diciembre, 0 = Enero
   const day = now.getDate();
   return month === 11 || (month === 0 && day <= 1);
 }
@@ -548,6 +548,7 @@ export default function Store() {
   const [checkingFirstPurchase, setCheckingFirstPurchase] = useState(false);
   const checkoutLockRef = useRef(false);
 
+  // Guarda automáticamente el carrito en el navegador del cliente
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(bag));
@@ -556,6 +557,7 @@ export default function Store() {
     }
   }, [bag]);
 
+  // Guarda automáticamente los datos del cliente para futuras compras
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -591,6 +593,7 @@ export default function Store() {
     };
   }, []);
 
+  // Sincroniza el carrito guardado con el stock real cuando vuelve el cliente
   useEffect(() => {
     if (rows.length === 0 || bag.length === 0) return;
 
@@ -631,6 +634,7 @@ export default function Store() {
     return () => clearTimeout(t);
   }, [toastMsg]);
 
+  // Verifica de forma permanente (todo el año) si es la primera compra del cliente
   useEffect(() => {
     const digits = String(customerPhone || "").replace(/\D/g, "");
     if (digits.length < 9) {
@@ -1030,6 +1034,10 @@ export default function Store() {
       setFeedbackMsg("Por favor selecciona o escribe tu ciudad para calcular el envío.");
       return;
     }
+    if (method === "PayPal" && !customerEmail.trim()) {
+      setFeedbackMsg("Por favor ingresa tu correo electrónico para enviarte tu comprobante de compra.");
+      return;
+    }
 
     checkoutLockRef.current = true;
     setSubmitting(true);
@@ -1110,6 +1118,7 @@ export default function Store() {
       currentGrandTotal,
       method
     );
+    const paypalUrl = `${PAYPAL_ME_URL}/${currentGrandTotal.toFixed(2)}`;
     const mailUrl = buildEmailOrderUrl(
       orderTag,
       currentItems,
@@ -1134,20 +1143,20 @@ export default function Store() {
 
     setOrderSummary({
       orderTag,
-      referenceCode,
       method,
       subtotal: currentSubtotal,
       discount: currentDiscount,
       shipping: currentShipping,
       total: currentGrandTotal,
-      customerEmail: customerEmail.trim(),
-      customerPhone: customerPhone.trim(),
       waUrl,
+      paypalUrl,
       mailUrl,
     });
 
     if (method === "WhatsApp") {
       window.location.href = waUrl;
+    } else if (method === "PayPal") {
+      window.location.href = paypalUrl;
     }
   }
 
@@ -1242,6 +1251,7 @@ export default function Store() {
         `}</style>
       )}
 
+      {/* Lluvia navideña de copos y destellos durante los primeros 15 segundos */}
       {showSnow && (
         <div className="lb-snow-layer" aria-hidden="true">
           {SNOW_FLAKES.map((flake, idx) => (
@@ -1533,7 +1543,9 @@ export default function Store() {
       <main id="catalogo" className="lb-catalog-section">
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">
-            {holidayActive ? "COLECCIÓN BODYS" : "NUESTROS MODELOS"}
+            {holidayActive
+              ? "COLECCIÓN BODYS"
+              : "NUESTROS MODELOS"}
           </h2>
           <p className="lb-section-sub">
             {holidayActive
@@ -1673,7 +1685,7 @@ export default function Store() {
                           className="lb-overlay-btn"
                           onClick={() => openProductModal(product)}
                         >
-                          ELEGIR TALLA / PAGAR
+                          ELEGIR TALLA / PAYPAL
                         </button>
                       </div>
                     )}
@@ -1781,6 +1793,7 @@ export default function Store() {
                 </div>
               )}
 
+              {/* Selector discreto de ángulos (Frente / Espalda) */}
               {hasBackAngle && (
                 <div
                   style={{
@@ -2091,7 +2104,7 @@ export default function Store() {
                     }}
                   >
                     Tu orden ya quedó reservada una sola vez. Usa los enlaces de
-                    abajo si necesitas completar tu pago o abrir tu respaldo:
+                    abajo si necesitas volver a abrir el pago o tu respaldo:
                   </p>
 
                   <div
@@ -2101,30 +2114,21 @@ export default function Store() {
                       gap: 10,
                     }}
                   >
-                    {orderSummary.method === "PayPhone" && (
-                      <div style={{ textAlign: "left" }}>
-                        <div
-                          style={{
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            color: "#1c2b21",
-                            marginBottom: 6,
-                            textAlign: "center",
-                          }}
-                        >
-                          1. Completa tu pago seguro con tarjeta:
-                        </div>
-                        <PayPhoneBox
-                          amount={orderSummary.total ?? orderSummary.subtotal}
-                          clientTransactionId={
-                            orderSummary.referenceCode ||
-                            `LB-${Date.now().toString().slice(-6)}`
-                          }
-                          reference={`LaBody Ecuador Pedido${orderSummary.orderTag}`}
-                          email={orderSummary.customerEmail}
-                          phoneNumber={orderSummary.customerPhone}
-                        />
-                      </div>
+                    {orderSummary.method === "PayPal" && (
+                      <a
+                        href={orderSummary.paypalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="lb-btn-paypal"
+                        style={{
+                          textDecoration: "none",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                        }}
+                      >
+1. IR A PAGAR CON PAYPAL (${(orderSummary.total ?? orderSummary.subtotal).toFixed(2)})
+                      </a>
                     )}
 
                     <a
@@ -2139,7 +2143,7 @@ export default function Store() {
                         alignItems: "center",
                       }}
                     >
-                      {orderSummary.method === "PayPhone"
+                      {orderSummary.method === "PayPal"
                         ? "2. ENVIAR ORDEN A WHATSAPP LaBody"
                         : "ABRIR PEDIDO EN WHATSAPP"}
                     </a>
@@ -2501,11 +2505,10 @@ export default function Store() {
                 </button>
                 <button
                   className="lb-btn-paypal"
-                  style={{ background: "#ff6600", borderColor: "#ff6600" }}
                   disabled={submitting}
-                  onClick={() => processCheckout("PayPhone")}
+                  onClick={() => processCheckout("PayPal")}
                 >
-                  💳 {submitting ? "Preparando pago..." : `Pagar con Tarjeta / PayPhone ($${grandTotal.toFixed(2)})`}
+                  💳 {submitting ? "Procesando..." : `Pagar con PayPal ($${grandTotal.toFixed(2)})`}
                 </button>
               </div>
             )}
