@@ -544,6 +544,8 @@ export default function Store() {
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [orderSummary, setOrderSummary] = useState(null);
+  const [isFirstPurchaseEligible, setIsFirstPurchaseEligible] = useState(false);
+  const [checkingFirstPurchase, setCheckingFirstPurchase] = useState(false);
   const checkoutLockRef = useRef(false);
 
   // Guarda automáticamente el carrito en el navegador del cliente
@@ -631,6 +633,43 @@ export default function Store() {
     const t = setTimeout(() => setToastMsg(""), 2800);
     return () => clearTimeout(t);
   }, [toastMsg]);
+
+  // Verifica de forma permanente (todo el año) si es la primera compra del cliente
+  useEffect(() => {
+    const digits = String(customerPhone || "").replace(/\D/g, "");
+    if (digits.length < 9) {
+      setIsFirstPurchaseEligible(false);
+      setCheckingFirstPurchase(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCheckingFirstPurchase(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.rpc(
+          "check_first_purchase_eligible",
+          {
+            p_phone: customerPhone.trim(),
+            p_email: customerEmail.trim(),
+          }
+        );
+        if (!cancelled) {
+          setIsFirstPurchaseEligible(!error && data === true);
+        }
+      } catch {
+        if (!cancelled) setIsFirstPurchaseEligible(false);
+      } finally {
+        if (!cancelled) setCheckingFirstPurchase(false);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [customerPhone, customerEmail]);
 
   async function fetchRealInventory(silent = false) {
     if (!silent) setLoading(true);
@@ -886,13 +925,18 @@ export default function Store() {
 
   const totalBagCount = bag.reduce((acc, i) => acc + i.qty, 0);
   const subtotal = bag.reduce((acc, i) => acc + i.price * i.qty, 0);
+  const firstPurchaseDiscount = isFirstPurchaseEligible
+    ? Number((subtotal * 0.1).toFixed(2))
+    : 0;
+  const discountedSubtotal = Math.max(0, subtotal - firstPurchaseDiscount);
   const shippingInfo = calculateShippingInfo(customerCity);
-  const grandTotal = subtotal + shippingInfo.cost;
+  const grandTotal = discountedSubtotal + shippingInfo.cost;
 
   function buildWhatsAppOrderUrl(
     orderTag,
     itemsList,
     subtotalAmount,
+    discountAmount,
     shippingCost,
     totalAmount,
     methodLabel
@@ -910,6 +954,9 @@ export default function Store() {
       ...lines,
       ``,
       `*Subtotal prendas:* $${subtotalAmount.toFixed(2)}`,
+      discountAmount > 0
+        ? `*Descuento 1ra compra (10%):* -$${discountAmount.toFixed(2)}`
+        : "",
       `*Envío (${customerCity.trim()}):* $${shippingCost.toFixed(2)}`,
       `*Total a pagar:* $${totalAmount.toFixed(2)}`,
       `*Método de pago:* ${methodLabel}`,
@@ -929,6 +976,7 @@ export default function Store() {
     orderTag,
     itemsList,
     subtotalAmount,
+    discountAmount,
     shippingCost,
     totalAmount,
     methodLabel
@@ -947,6 +995,9 @@ export default function Store() {
       ...lines,
       ``,
       `Subtotal prendas: $${subtotalAmount.toFixed(2)}`,
+      discountAmount > 0
+        ? `Descuento 1ra compra (10%): -$${discountAmount.toFixed(2)}`
+        : "",
       `Envío (${customerCity.trim()}): $${shippingCost.toFixed(2)}`,
       `Total a pagar: $${totalAmount.toFixed(2)}`,
       `Método de pago: ${methodLabel}`,
@@ -994,18 +1045,24 @@ export default function Store() {
 
     const currentItems = [...bag];
     const currentSubtotal = subtotal;
+    const currentDiscount = firstPurchaseDiscount;
     const currentShipping = shippingInfo.cost;
-    const currentGrandTotal = currentSubtotal + currentShipping;
+    const currentGrandTotal =
+      Math.max(0, currentSubtotal - currentDiscount) + currentShipping;
     const referenceCode = `LB-${Date.now().toString().slice(-6)}`;
 
     const itemsPayload = currentItems.map((i) => ({
       product_id: i.productId,
       qty: i.qty,
-      price: i.price,
+      price: isFirstPurchaseEligible
+        ? Number((i.price * 0.9).toFixed(2))
+        : i.price,
       label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
     }));
 
-    const deliveryNote = `Envío: $${currentShipping.toFixed(2)} | ${customerAddress.trim()} | Ref: ${referenceCode}`;
+    const discountNote =
+      currentDiscount > 0 ? ` | Desc. 1ra compra 10%: -$${currentDiscount.toFixed(2)}` : "";
+    const deliveryNote = `Envío: $${currentShipping.toFixed(2)}${discountNote} | ${customerAddress.trim()} | Ref: ${referenceCode}`;
 
     let orderTag = ` #${referenceCode}`;
     try {
@@ -1034,6 +1091,7 @@ export default function Store() {
             orderTag,
             method,
             subtotal: currentSubtotal,
+            discount: currentDiscount,
             shipping: currentShipping,
             total: currentGrandTotal,
             customer: {
@@ -1055,6 +1113,7 @@ export default function Store() {
       orderTag,
       currentItems,
       currentSubtotal,
+      currentDiscount,
       currentShipping,
       currentGrandTotal,
       method
@@ -1064,12 +1123,14 @@ export default function Store() {
       orderTag,
       currentItems,
       currentSubtotal,
+      currentDiscount,
       currentShipping,
       currentGrandTotal,
       method
     );
 
     setBag([]);
+    setIsFirstPurchaseEligible(false);
     try {
       localStorage.removeItem(STORAGE_BAG_KEY);
     } catch {
@@ -1084,6 +1145,7 @@ export default function Store() {
       orderTag,
       method,
       subtotal: currentSubtotal,
+      discount: currentDiscount,
       shipping: currentShipping,
       total: currentGrandTotal,
       waUrl,
@@ -2280,9 +2342,44 @@ export default function Store() {
                     />
                   </div>
 
+                  {isFirstPurchaseEligible ? (
+                    <div
+                      style={{
+                        marginTop: 12,
+                        padding: "10px 12px",
+                        background: "#edf3ee",
+                        border: "1px solid #b9cdb9",
+                        color: "#1f3a25",
+                        fontSize: 11.5,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <strong>✨ ¡10% OFF activado por tu primera compra!</strong>
+                      <div style={{ fontSize: 10.5, marginTop: 2 }}>
+                        Ahorras <strong>${firstPurchaseDiscount.toFixed(2)}</strong> en tus prendas al confirmar este pedido.
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        marginTop: 12,
+                        padding: "9px 12px",
+                        background: "var(--bg-ivory)",
+                        border: "1px solid var(--border-light)",
+                        color: "var(--ink-secondary)",
+                        fontSize: 11,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {checkingFirstPurchase
+                        ? "Verificando beneficio de primera compra..."
+                        : "✨ ¿Es tu primera compra en LaBody? Ingresa tu WhatsApp arriba para aplicar tu 10% de descuento."}
+                    </div>
+                  )}
+
                   <div
                     style={{
-                      marginTop: 14,
+                      marginTop: 10,
                       padding: "11px 12px",
                       background: "#f8f7f4",
                       border: "1px solid #ece9e2",
@@ -2331,6 +2428,20 @@ export default function Store() {
                     <span>Subtotal prendas</span>
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
+                  {firstPurchaseDiscount > 0 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 12,
+                        color: "#234d2c",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>Descuento 1ra compra (10%)</span>
+                      <span>-${firstPurchaseDiscount.toFixed(2)}</span>
+                    </div>
+                  )}
                   <div
                     style={{
                       display: "flex",
