@@ -33,7 +33,6 @@ export default function PayPhoneBox({
       service: 0,
       tip: 0,
       currency: "USD",
-      storeId: import.meta.env.VITE_PAYPHONE_STORE_ID,
       reference: reference || "Compra en LaBody Ecuador",
       lang: "es",
       defaultMethod: "card",
