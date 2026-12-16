@@ -1279,13 +1279,13 @@ export default function Store() {
       >
         {holidayActive ? (
           <>
-            <strong>🎄 Feliz Navidad &amp; Próspero Año Nuevo ✨</strong> ·
-            Envíos a todo el Ecuador
+            <strong>🎄 Feliz Navidad &amp; Año Nuevo</strong> ·{" "}
+            <strong>10% OFF</strong> en tu 1ra compra ✨
           </>
         ) : (
           <>
-            <strong>Envíos a todo el Ecuador</strong> · Compra en línea o vía
-            WhatsApp
+            <strong>10% OFF en tu primera compra</strong> · Envíos a todo el
+            Ecuador
           </>
         )}
       </div>
@@ -1511,6 +1511,16 @@ export default function Store() {
               >
                 {holidayActive ? "🎁 Ver Regalos & Modelos" : "Explorar Modelos"}
               </button>
+              <div
+                style={{
+                  marginTop: 10,
+                  fontSize: 11.5,
+                  letterSpacing: "0.04em",
+                  color: "var(--ink-secondary)",
+                }}
+              >
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% de descuento</strong> automático en tu primera compra
+              </div>
             </div>
           </div>
 
@@ -1991,6 +2001,17 @@ export default function Store() {
                   </table>
                 </div>
               )}
+
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: "var(--ink-secondary)",
+                  marginBottom: 10,
+                  letterSpacing: "0.02em",
+                }}
+              >
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% OFF en tu 1ra compra</strong> · Se aplica automáticamente en el carrito
+              </div>
 
               <div className="lb-modal-cta-stack">
                 <button
