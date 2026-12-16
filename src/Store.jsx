@@ -18,6 +18,60 @@ const SIZE_CHART = [
   { size: "XL", chest: "106 – 114", waist: "87 – 96", hip: "112 – 120" },
 ];
 
+const LOCAL_SHIPPING_CITIES = [
+  "guayaquil",
+  "gye",
+  "samborondon",
+  "samborondón",
+  "la puntilla",
+  "daule",
+  "la aurora",
+];
+
+function calculateShippingInfo(rawCity = "") {
+  const clean = String(rawCity || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (!clean) {
+    return {
+      cost: 0,
+      hasCity: false,
+      isLocal: false,
+      label: "Ingresa tu ciudad para calcular",
+      shortTag: "Por calcular",
+    };
+  }
+
+  const normalizedLocal = LOCAL_SHIPPING_CITIES.map((c) =>
+    c.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  );
+
+  const isLocal = normalizedLocal.some(
+    (token) => clean === token || clean.includes(token)
+  );
+
+  if (isLocal) {
+    return {
+      cost: 2,
+      hasCity: true,
+      isLocal: true,
+      label: "Envío local (Guayaquil, Samborondón y Daule)",
+      shortTag: "Local ($2.00)",
+    };
+  }
+
+  return {
+    cost: 5,
+    hasCity: true,
+    isLocal: false,
+    label: "Envío nacional a otras ciudades y provincias",
+    shortTag: "Nacional ($5.00)",
+  };
+}
+
 function isHolidaySeason() {
   const now = new Date();
   const month = now.getMonth(); // 11 = Diciembre, 0 = Enero
@@ -832,8 +886,17 @@ export default function Store() {
 
   const totalBagCount = bag.reduce((acc, i) => acc + i.qty, 0);
   const subtotal = bag.reduce((acc, i) => acc + i.price * i.qty, 0);
+  const shippingInfo = calculateShippingInfo(customerCity);
+  const grandTotal = subtotal + shippingInfo.cost;
 
-  function buildWhatsAppOrderUrl(orderTag, itemsList, totalAmount, methodLabel) {
+  function buildWhatsAppOrderUrl(
+    orderTag,
+    itemsList,
+    subtotalAmount,
+    shippingCost,
+    totalAmount,
+    methodLabel
+  ) {
     const lines = itemsList.map(
       (i) =>
         `• ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}) - $${(
@@ -846,7 +909,9 @@ export default function Store() {
       ``,
       ...lines,
       ``,
-      `*Total:* $${totalAmount.toFixed(2)}`,
+      `*Subtotal prendas:* $${subtotalAmount.toFixed(2)}`,
+      `*Envío (${customerCity.trim()}):* $${shippingCost.toFixed(2)}`,
+      `*Total a pagar:* $${totalAmount.toFixed(2)}`,
       `*Método de pago:* ${methodLabel}`,
       `*Nombre:* ${customerName.trim()}`,
       `*WhatsApp:* ${customerPhone.trim()}`,
@@ -860,7 +925,14 @@ export default function Store() {
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
   }
 
-  function buildEmailOrderUrl(orderTag, itemsList, totalAmount, methodLabel) {
+  function buildEmailOrderUrl(
+    orderTag,
+    itemsList,
+    subtotalAmount,
+    shippingCost,
+    totalAmount,
+    methodLabel
+  ) {
     const lines = itemsList.map(
       (i) =>
         `- ${i.qty}x ${i.displayName} (${i.color} / Talla ${i.size}): $${(
@@ -874,7 +946,9 @@ export default function Store() {
       ``,
       ...lines,
       ``,
-      `Total: $${totalAmount.toFixed(2)}`,
+      `Subtotal prendas: $${subtotalAmount.toFixed(2)}`,
+      `Envío (${customerCity.trim()}): $${shippingCost.toFixed(2)}`,
+      `Total a pagar: $${totalAmount.toFixed(2)}`,
       `Método de pago: ${methodLabel}`,
       `Cliente: ${customerName.trim()}`,
       `WhatsApp: ${customerPhone.trim()}`,
@@ -905,6 +979,10 @@ export default function Store() {
       setFeedbackMsg("Por favor ingresa tu número de WhatsApp para coordinar la entrega.");
       return;
     }
+    if (!customerCity.trim()) {
+      setFeedbackMsg("Por favor selecciona o escribe tu ciudad para calcular el envío.");
+      return;
+    }
     if (method === "PayPal" && !customerEmail.trim()) {
       setFeedbackMsg("Por favor ingresa tu correo electrónico para enviarte tu comprobante de compra.");
       return;
@@ -916,6 +994,8 @@ export default function Store() {
 
     const currentItems = [...bag];
     const currentSubtotal = subtotal;
+    const currentShipping = shippingInfo.cost;
+    const currentGrandTotal = currentSubtotal + currentShipping;
     const referenceCode = `LB-${Date.now().toString().slice(-6)}`;
 
     const itemsPayload = currentItems.map((i) => ({
@@ -925,6 +1005,8 @@ export default function Store() {
       label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
     }));
 
+    const deliveryNote = `Envío: $${currentShipping.toFixed(2)} | ${customerAddress.trim()} | Ref: ${referenceCode}`;
+
     let orderTag = ` #${referenceCode}`;
     try {
       const { data, error } = await supabase.rpc("create_web_order", {
@@ -932,8 +1014,8 @@ export default function Store() {
         p_customer_phone: customerPhone.trim(),
         p_customer_city: customerCity.trim(),
         p_delivery_address: customerEmail.trim()
-          ? `${customerAddress.trim()} | Correo: ${customerEmail.trim()} | Ref: ${referenceCode}`
-          : `${customerAddress.trim()} | Ref: ${referenceCode}`,
+          ? `Correo: ${customerEmail.trim()} | ${deliveryNote}`
+          : deliveryNote,
         p_payment_method: method,
         p_items: itemsPayload,
       });
@@ -952,6 +1034,8 @@ export default function Store() {
             orderTag,
             method,
             subtotal: currentSubtotal,
+            shipping: currentShipping,
+            total: currentGrandTotal,
             customer: {
               name: customerName.trim(),
               phone: customerPhone.trim(),
@@ -971,13 +1055,17 @@ export default function Store() {
       orderTag,
       currentItems,
       currentSubtotal,
+      currentShipping,
+      currentGrandTotal,
       method
     );
-    const paypalUrl = `${PAYPAL_ME_URL}/${currentSubtotal.toFixed(2)}`;
+    const paypalUrl = `${PAYPAL_ME_URL}/${currentGrandTotal.toFixed(2)}`;
     const mailUrl = buildEmailOrderUrl(
       orderTag,
       currentItems,
       currentSubtotal,
+      currentShipping,
+      currentGrandTotal,
       method
     );
 
@@ -996,6 +1084,8 @@ export default function Store() {
       orderTag,
       method,
       subtotal: currentSubtotal,
+      shipping: currentShipping,
+      total: currentGrandTotal,
       waUrl,
       paypalUrl,
       mailUrl,
@@ -1954,7 +2044,7 @@ export default function Store() {
                           alignItems: "center",
                         }}
                       >
-1. IR A PAGAR CON PAYPAL (${orderSummary.subtotal.toFixed(2)})
+1. IR A PAGAR CON PAYPAL (${(orderSummary.total ?? orderSummary.subtotal).toFixed(2)})
                       </a>
                     )}
 
@@ -2125,12 +2215,63 @@ export default function Store() {
                         if (feedbackMsg) setFeedbackMsg("");
                       }}
                     />
-                    <input
-                      className="lb-input"
-                      placeholder="Ciudad (ej. Guayaquil, Quito...)"
-                      value={customerCity}
-                      onChange={(e) => setCustomerCity(e.target.value)}
-                    />
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <input
+                        className="lb-input"
+                        placeholder="Ciudad * (ej. Guayaquil, Samborondón, Quito...)"
+                        value={customerCity}
+                        onChange={(e) => {
+                          setCustomerCity(e.target.value);
+                          if (feedbackMsg) setFeedbackMsg("");
+                        }}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 5,
+                        }}
+                      >
+                        {[
+                          { label: "Guayaquil · $2", val: "Guayaquil" },
+                          { label: "Samborondón · $2", val: "Samborondón" },
+                          { label: "Daule · $2", val: "Daule" },
+                          { label: "Otra ciudad / Prov. · $5", val: "Quito" },
+                        ].map((opt) => {
+                          const isSelected =
+                            customerCity.trim().toLowerCase() ===
+                            opt.val.toLowerCase();
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => {
+                                setCustomerCity(opt.val);
+                                if (feedbackMsg) setFeedbackMsg("");
+                              }}
+                              style={{
+                                fontSize: 10.5,
+                                padding: "4px 8px",
+                                border: isSelected
+                                  ? "1px solid var(--brand-olive)"
+                                  : "1px solid var(--border-light)",
+                                background: isSelected
+                                  ? "var(--brand-olive)"
+                                  : "var(--bg-ivory)",
+                                color: isSelected
+                                  ? "#ffffff"
+                                  : "var(--ink-secondary)",
+                                cursor: "pointer",
+                                letterSpacing: "0.02em",
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <input
                       className="lb-input"
                       placeholder="Dirección de entrega o referencia"
@@ -2142,17 +2283,28 @@ export default function Store() {
                   <div
                     style={{
                       marginTop: 14,
-                      padding: "10px 12px",
+                      padding: "11px 12px",
                       background: "#f8f7f4",
                       border: "1px solid #ece9e2",
                       fontSize: 11,
                       color: "#555",
-                      lineHeight: 1.55,
+                      lineHeight: 1.6,
                     }}
                   >
-                    <div>✓ Tu carrito se guarda automáticamente</div>
-                    <div>✓ Reserva inmediata de tu prenda al confirmar</div>
-                    <div>✓ Envíos seguros a todo el Ecuador</div>
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        color: "var(--ink-primary)",
+                        marginBottom: 2,
+                      }}
+                    >
+                      Tarifas de envío a domicilio:
+                    </div>
+                    <div>• Guayaquil, Samborondón y Daule: <strong>$2.00</strong></div>
+                    <div>• Otras ciudades y provincias: <strong>$5.00</strong></div>
+                    <div style={{ marginTop: 4, color: "#6c6960" }}>
+                      ✓ Reserva inmediata de tu prenda al confirmar
+                    </div>
                   </div>
                 </>
               )}
@@ -2160,23 +2312,71 @@ export default function Store() {
 
             {bag.length > 0 && !orderSummary && (
               <div className="lb-drawer-footer">
-                <div className="lb-subtotal-row">
-                  <span>Subtotal</span>
-                  <span>${subtotal.toFixed(2)}</span>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 5,
+                    marginBottom: 4,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 12,
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
+                    <span>Subtotal prendas</span>
+                    <span>${subtotal.toFixed(2)}</span>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 12,
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
+                    <span>
+                      Envío{" "}
+                      {shippingInfo.hasCity
+                        ? `(${shippingInfo.isLocal ? "Gye / Sambo / Daule" : "Nacional"})`
+                        : ""}
+                    </span>
+                    <span>
+                      {shippingInfo.hasCity
+                        ? `$${shippingInfo.cost.toFixed(2)}`
+                        : "Selecciona ciudad"}
+                    </span>
+                  </div>
+                  <div
+                    className="lb-subtotal-row"
+                    style={{
+                      borderTop: "1px solid var(--border-light)",
+                      paddingTop: 7,
+                      marginTop: 2,
+                      fontSize: 14,
+                    }}
+                  >
+                    <span>Total a pagar</span>
+                    <span>${grandTotal.toFixed(2)}</span>
+                  </div>
                 </div>
                 <button
                   className="lb-btn-whatsapp"
                   disabled={submitting}
                   onClick={() => processCheckout("WhatsApp")}
                 >
-                  ✆ {submitting ? "Reservando..." : "Pedir por WhatsApp"}
+                  ✆ {submitting ? "Reservando..." : `Pedir por WhatsApp ($${grandTotal.toFixed(2)})`}
                 </button>
                 <button
                   className="lb-btn-paypal"
                   disabled={submitting}
                   onClick={() => processCheckout("PayPal")}
                 >
-                  💳 {submitting ? "Procesando..." : "Pagar con PayPal"}
+                  💳 {submitting ? "Procesando..." : `Pagar con PayPal ($${grandTotal.toFixed(2)})`}
                 </button>
               </div>
             )}
