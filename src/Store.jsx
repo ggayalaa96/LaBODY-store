@@ -25,13 +25,19 @@ function isHolidaySeason() {
   return month === 11 || (month === 0 && day <= 1);
 }
 
-const HOLIDAY_SPARKLES = [
-  { left: "8%", top: "16%", size: 11, delay: "0s" },
-  { left: "22%", top: "74%", size: 9, delay: "0.9s" },
-  { left: "44%", top: "14%", size: 13, delay: "1.6s" },
-  { left: "63%", top: "80%", size: 10, delay: "0.4s" },
-  { left: "79%", top: "22%", size: 12, delay: "1.2s" },
-  { left: "91%", top: "68%", size: 9, delay: "2.1s" },
+const SNOW_FLAKES = [
+  { left: "4%", size: 12, duration: "11s", delay: "0s", opacity: 0.55 },
+  { left: "11%", size: 16, duration: "14s", delay: "2.2s", opacity: 0.45 },
+  { left: "18%", size: 11, duration: "10s", delay: "4.1s", opacity: 0.6 },
+  { left: "26%", size: 15, duration: "13s", delay: "1.3s", opacity: 0.42 },
+  { left: "34%", size: 12, duration: "12s", delay: "5.5s", opacity: 0.55 },
+  { left: "43%", size: 17, duration: "15s", delay: "0.7s", opacity: 0.38 },
+  { left: "52%", size: 11, duration: "11.5s", delay: "3.4s", opacity: 0.6 },
+  { left: "61%", size: 14, duration: "13.5s", delay: "1.9s", opacity: 0.48 },
+  { left: "69%", size: 12, duration: "10.5s", delay: "4.8s", opacity: 0.58 },
+  { left: "77%", size: 16, duration: "14.5s", delay: "2.8s", opacity: 0.4 },
+  { left: "85%", size: 11, duration: "12s", delay: "0.3s", opacity: 0.55 },
+  { left: "93%", size: 15, duration: "13s", delay: "3.9s", opacity: 0.45 },
 ];
 
 function trackWebEvent(eventType, productName = null, size = null) {
@@ -832,7 +838,8 @@ export default function Store() {
       customerAddress.trim() ? `*Dirección:* ${customerAddress.trim()}` : "",
     ]
       .filter(Boolean)
-      .join("\n");
+      .join("
+");
 
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
   }
@@ -860,7 +867,8 @@ export default function Store() {
       customerAddress.trim() ? `Dirección: ${customerAddress.trim()}` : "",
     ]
       .filter(Boolean)
-      .join("\n");
+      .join("
+");
 
     const recipients = [LABODY_EMAIL, customerEmail.trim()]
       .filter(Boolean)
@@ -1021,26 +1029,75 @@ export default function Store() {
     <div>
       {holidayActive && (
         <style>{`
-          @keyframes lbHolidayTwinkle {
-            0%, 100% { opacity: 0.18; transform: scale(0.85) rotate(0deg); }
-            50% { opacity: 0.72; transform: scale(1.12) rotate(15deg); }
+          @keyframes lbSnowFall {
+            0% {
+              transform: translate3d(0, -24px, 0) rotate(0deg);
+            }
+            50% {
+              transform: translate3d(14px, 50vh, 0) rotate(180deg);
+            }
+            100% {
+              transform: translate3d(-8px, 102vh, 0) rotate(360deg);
+            }
           }
-          .lb-holiday-sparkle {
-            position: absolute;
-            color: var(--brand-gold);
+          .lb-snow-layer {
+            position: fixed;
+            inset: 0;
             pointer-events: none;
+            overflow: hidden;
+            z-index: 95;
+          }
+          .lb-snowflake {
+            position: absolute;
+            top: -24px;
+            color: var(--brand-gold);
+            text-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
             user-select: none;
-            z-index: 1;
-            animation: lbHolidayTwinkle 3.6s ease-in-out infinite;
+            animation-name: lbSnowFall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+          }
+          .lb-holiday-announcement {
+            background: linear-gradient(90deg, #233827 0%, #3d1f24 50%, #233827 100%);
+            color: #f6efe2;
+            border-bottom: 1px solid rgba(203, 181, 137, 0.35);
+          }
+          .lb-holiday-announcement strong {
+            color: #e6cfa0;
           }
         `}</style>
       )}
 
-      <div className="lb-announcement">
+      {/* Copos dorados sutiles cayendo por toda la tienda hasta el 01 de enero */}
+      {holidayActive && (
+        <div className="lb-snow-layer" aria-hidden="true">
+          {SNOW_FLAKES.map((flake, idx) => (
+            <span
+              key={idx}
+              className="lb-snowflake"
+              style={{
+                left: flake.left,
+                fontSize: flake.size,
+                opacity: flake.opacity,
+                animationDuration: flake.duration,
+                animationDelay: flake.delay,
+              }}
+            >
+              {idx % 2 === 0 ? "❄" : "✦"}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div
+        className={`lb-announcement ${
+          holidayActive ? "lb-holiday-announcement" : ""
+        }`}
+      >
         {holidayActive ? (
           <>
-            <strong>✨ Edición Navidad &amp; Fin de Año</strong> · Envíos a todo
-            el Ecuador
+            <strong>🎄 Feliz Navidad &amp; Próspero Año Nuevo ✨</strong> ·
+            Envíos a todo el Ecuador
           </>
         ) : (
           <>
@@ -1138,7 +1195,9 @@ export default function Store() {
               setSearch("");
             }}
           >
-            <span className="lb-brand-desktop">LaBody</span>
+            <span className="lb-brand-desktop">
+              LaBody{holidayActive ? " ✦" : ""}
+            </span>
             <span
               className="lb-brand-mobile-lb"
               style={{
@@ -1147,7 +1206,7 @@ export default function Store() {
                 letterSpacing: "0.08em",
               }}
             >
-              LaBody
+              LaBody{holidayActive ? " ✦" : ""}
             </span>
           </div>
 
@@ -1209,25 +1268,8 @@ export default function Store() {
       <section className="lb-split-hero">
         <div
           className="lb-split-hero-inner"
-          style={{ "--hero-img": "url('/hero-portada.jpg')", position: "relative" }}
+          style={{ "--hero-img": "url('/hero-portada.jpg')" }}
         >
-          {holidayActive &&
-            HOLIDAY_SPARKLES.map((sp, idx) => (
-              <span
-                key={idx}
-                aria-hidden="true"
-                className="lb-holiday-sparkle"
-                style={{
-                  left: sp.left,
-                  top: sp.top,
-                  fontSize: sp.size,
-                  animationDelay: sp.delay,
-                }}
-              >
-                ✦
-              </span>
-            ))}
-
           <div
             className="lb-hero-copy"
             style={{ position: "relative", overflow: "hidden" }}
@@ -1249,15 +1291,17 @@ export default function Store() {
             <div style={{ position: "relative", zIndex: 1 }}>
               <span className="lb-hero-eyebrow">
                 {holidayActive
-                  ? "LaBody · Edición Festiva ✨"
+                  ? "🎄 LaBody · Edición Navidad & Fin de Año ✨"
                   : "LaBody · Ecuador"}
               </span>
               <h1 className="lb-hero-title">
-                LA SILUETA PERFECTA — COLECCIÓN BODYS
+                {holidayActive
+                  ? "BRILLA EN ESTAS FIESTAS — COLECCIÓN BODYS"
+                  : "LA SILUETA PERFECTA — COLECCIÓN BODYS"}
               </h1>
               <p className="lb-hero-subtitle">
                 {holidayActive
-                  ? "Brilla en Navidad y Fin de Año con elegancia y estilo."
+                  ? "Regala o estrena elegancia, comodidad y estilo esta Navidad y Fin de Año."
                   : "Elegancia, comodidad y estilo."}
               </p>
               <button
@@ -1269,7 +1313,7 @@ export default function Store() {
                     ?.scrollIntoView({ behavior: "smooth" })
                 }
               >
-                Explorar Modelos
+                {holidayActive ? "Ver Regalos & Modelos ✨" : "Explorar Modelos"}
               </button>
             </div>
           </div>
@@ -1282,7 +1326,9 @@ export default function Store() {
               LaBody
             </div>
             <div className="lb-hero-monogram-sub">
-              {holidayActive ? "Holiday Edition ✨" : "Essentials Collection"}
+              {holidayActive
+                ? "🎄 Christmas & New Year Edition ✨"
+                : "Essentials Collection"}
             </div>
           </div>
         </div>
@@ -1290,9 +1336,15 @@ export default function Store() {
 
       <main id="catalogo" className="lb-catalog-section">
         <div className="lb-catalog-heading">
-          <h2 className="lb-section-title">NUESTROS MODELOS</h2>
+          <h2 className="lb-section-title">
+            {holidayActive
+              ? "✨ COLECCIÓN FESTIVA · NUESTROS MODELOS ✨"
+              : "NUESTROS MODELOS"}
+          </h2>
           <p className="lb-section-sub">
-            Elige tu talla y color favorito
+            {holidayActive
+              ? "Elige tu talla y color favorito para Navidad y Fin de Año"
+              : "Elige tu talla y color favorito"}
           </p>
         </div>
 
@@ -2161,7 +2213,9 @@ export default function Store() {
       )}
 
       <footer className="lb-footer">
-        <div className="lb-footer-brand">LaBody</div>
+        <div className="lb-footer-brand">
+          LaBody{holidayActive ? " · Edición Festiva ✨" : ""}
+        </div>
         <div
           style={{
             display: "flex",
@@ -2196,8 +2250,9 @@ export default function Store() {
           </a>
         </div>
         <div className="lb-footer-copy">
-          © {new Date().getFullYear()} LaBody Ecuador · Todos los derechos
-          reservados
+          {holidayActive
+            ? `🎄 ¡Felices Fiestas! · © ${new Date().getFullYear()} LaBody Ecuador`
+            : `© ${new Date().getFullYear()} LaBody Ecuador · Todos los derechos reservados`}
         </div>
       </footer>
     </div>
