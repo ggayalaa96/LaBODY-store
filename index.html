@@ -15,8 +15,19 @@
     <link rel="manifest" href="/manifest.json?v=4" />
 
     <!-- PayPhone Cajita de Pagos -->
-    <link rel="stylesheet" href="https://cdn.payphonetodoesposible.com/box/v1.1/payphone-payment-box.css" />
     <script type="module" src="https://cdn.payphonetodoesposible.com/box/v1.1/payphone-payment-box.js"></script>
+    <link rel="stylesheet" href="https://cdn.payphonetodoesposible.com/box/v1.1/payphone-payment-box.css" />
+
+    <!-- Protege el ancho completo de LaBody en celular -->
+    <style>
+      html, body, #root {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
