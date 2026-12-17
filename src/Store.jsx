@@ -70,7 +70,7 @@ function calculateShippingInfo(rawCity = "", mode = "") {
       hasCity: true,
       isLocal: true,
       isPickup: true,
-      label: "Retiro por el cliente (sin costo)",
+      label: "Retiro personal (sin costo)",
       shortTag: "Retiro ($0.00)",
     };
   }
@@ -108,7 +108,7 @@ function calculateShippingInfo(rawCity = "", mode = "") {
       isLocal: false,
       isPickup: false,
       label: "Selecciona el tipo de entrega",
-      shortTag: "Por calcular",
+      shortTag: "Por elegir",
     };
   }
 
@@ -123,7 +123,7 @@ function calculateShippingInfo(rawCity = "", mode = "") {
       hasCity: true,
       isLocal: true,
       isPickup: true,
-      label: "Retiro por el cliente (sin costo)",
+      label: "Retiro personal (sin costo)",
       shortTag: "Retiro ($0.00)",
     };
   }
@@ -611,11 +611,12 @@ export default function Store() {
       return "";
     }
   });
+  // Vacío por defecto para que el cliente elija conscientemente sin equivocarse
   const [shippingMode, setShippingMode] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").shippingMode || "local";
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").shippingMode || "";
     } catch {
-      return "local";
+      return "";
     }
   });
   const [customerCity, setCustomerCity] = useState(() => {
@@ -695,7 +696,7 @@ export default function Store() {
       .invoke("payphone-confirm", {
         body: { id: Number(id), clientTxId: clientTransactionId },
       })
-      .then(({ data, error }) => {
+      .then(({ error }) => {
         if (error) {
           console.error("Error confirmando PayPhone:", error);
           alert(
@@ -1163,6 +1164,12 @@ export default function Store() {
       setFeedbackMsg("Por favor ingresa tu número de WhatsApp para coordinar la entrega.");
       return;
     }
+    if (!shippingMode) {
+      setFeedbackMsg(
+        "Por favor selecciona cómo deseas recibir tu pedido (Local, Nacional o Retiro)."
+      );
+      return;
+    }
     if (shippingMode !== "pickup" && !customerCity.trim()) {
       setFeedbackMsg("Por favor indica tu ciudad para calcular el envío.");
       return;
@@ -1189,7 +1196,7 @@ export default function Store() {
     const referenceCode = `LB-${Date.now().toString().slice(-6)}`;
     const cityLabel =
       shippingMode === "pickup"
-        ? "Retiro por el cliente"
+        ? "Retiro personal"
         : customerCity.trim();
 
     const itemsPayload = currentItems.map((i) => ({
@@ -1204,7 +1211,7 @@ export default function Store() {
     const discountNote =
       currentDiscount > 0 ? ` | Desc. 1ra compra 10%: -$${currentDiscount.toFixed(2)}` : "";
     const addressText =
-      shippingMode === "pickup" ? "Retiro por el cliente (acordar)" : customerAddress.trim();
+      shippingMode === "pickup" ? "Retiro personal (acordar)" : customerAddress.trim();
     const deliveryNote = `Envío: $${currentShipping.toFixed(2)}${discountNote} | ${addressText} | Ref: ${referenceCode}`;
 
     let orderTag = ` #${referenceCode}`;
@@ -2479,34 +2486,110 @@ export default function Store() {
                       }}
                     />
 
-                    {/* Selector limpio y elegante de entrega */}
-                    <select
-                      className="lb-input"
-                      value={shippingMode}
-                      onChange={(e) => {
-                        const mode = e.target.value;
-                        setShippingMode(mode);
-                        if (mode === "pickup") {
-                          setCustomerCity("Retiro por el cliente");
-                        } else if (customerCity === "Retiro por el cliente") {
-                          setCustomerCity(mode === "local" ? "Guayaquil" : "");
-                        }
-                        if (feedbackMsg) setFeedbackMsg("");
-                      }}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <option value="local">
-                        Envío local (Gye / Sambo / Daule) — $2.00
-                      </option>
-                      <option value="national">
-                        Envío nacional (otras ciudades) — $5.00
-                      </option>
-                      <option value="pickup">
-                        Retiro por el cliente (coordinar) — $0.00
-                      </option>
-                    </select>
+                    {/* Selector elegante a prueba de errores */}
+                    <div style={{ marginTop: 6 }}>
+                      <div
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 600,
+                          letterSpacing: "0.08em",
+                          textTransform: "uppercase",
+                          color: "#555",
+                          marginBottom: 6,
+                        }}
+                      >
+                        Tipo de entrega *
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        {[
+                          {
+                            id: "local",
+                            title: "Envío local",
+                            desc: "Guayaquil, Samborondón o Daule",
+                            price: "$2.00",
+                          },
+                          {
+                            id: "national",
+                            title: "Envío nacional",
+                            desc: "Otras ciudades y provincias",
+                            price: "$5.00",
+                          },
+                          {
+                            id: "pickup",
+                            title: "Retiro personal",
+                            desc: "Coordinamos punto de entrega",
+                            price: "Gratis",
+                          },
+                        ].map((opt) => {
+                          const active = shippingMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setShippingMode(opt.id);
+                                if (opt.id === "pickup") {
+                                  setCustomerCity("Retiro personal");
+                                } else if (customerCity === "Retiro personal") {
+                                  setCustomerCity(opt.id === "local" ? "Guayaquil" : "");
+                                }
+                                if (feedbackMsg) setFeedbackMsg("");
+                              }}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                width: "100%",
+                                textAlign: "left",
+                                padding: "10px 12px",
+                                background: active ? "#f2f5f2" : "#ffffff",
+                                border: active
+                                  ? "1.5px solid #233827"
+                                  : "1px solid #dedad0",
+                                cursor: "pointer",
+                                transition: "all 0.15s ease",
+                              }}
+                            >
+                              <div>
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: active ? 600 : 500,
+                                    color: "#1c2b21",
+                                  }}
+                                >
+                                  {active ? "● " : "○ "}
+                                  {opt.title}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: 10.5,
+                                    color: "#777",
+                                    marginLeft: 14,
+                                    marginTop: 1,
+                                  }}
+                                >
+                                  {opt.desc}
+                                </div>
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  color: opt.id === "pickup" ? "#234d2c" : "#1c2b21",
+                                  whiteSpace: "nowrap",
+                                  marginLeft: 8,
+                                }}
+                              >
+                                {opt.price}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                    {shippingMode !== "pickup" && (
+                    {shippingMode && shippingMode !== "pickup" && (
                       <>
                         <input
                           className="lb-input"
@@ -2626,11 +2709,17 @@ export default function Store() {
                     }}
                   >
                     <span>
-                      {shippingInfo.isPickup
-                        ? "Retiro por el cliente"
+                      {!shippingMode
+                        ? "Entrega"
+                        : shippingInfo.isPickup
+                        ? "Retiro personal"
                         : `Envío (${shippingInfo.isLocal ? "Local" : "Nacional"})`}
                     </span>
-                    <span>${shippingInfo.cost.toFixed(2)}</span>
+                    <span>
+                      {!shippingMode
+                        ? "Por elegir"
+                        : `$${shippingInfo.cost.toFixed(2)}`}
+                    </span>
                   </div>
                   <div
                     className="lb-subtotal-row"
