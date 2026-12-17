@@ -706,7 +706,6 @@ export default function Store() {
           return;
         }
 
-        // Recuperamos los datos guardados temporalmente antes de ir a PayPhone
         const storageKey = `lb_pending_${clientTransactionId}`;
         const rawPending = localStorage.getItem(storageKey);
         let pending = null;
@@ -2440,7 +2439,9 @@ export default function Store() {
                       marginBottom: 8,
                     }}
                   >
-                    ¡Gracias por tu compra! ✨
+                    {orderSummary.payphoneUrl
+                      ? "Completa tu pago ✨"
+                      : "¡Gracias por tu compra! ✨"}
                   </div>
                   <div
                     style={{
@@ -2449,7 +2450,9 @@ export default function Store() {
                       marginBottom: 10,
                     }}
                   >
-                    Pedido{orderSummary.orderTag} registrado
+                    {orderSummary.payphoneUrl
+                      ? `Referencia${orderSummary.orderTag} · Pendiente de pago`
+                      : `Pedido${orderSummary.orderTag} registrado`}
                   </div>
                   <p
                     style={{
@@ -2462,8 +2465,8 @@ export default function Store() {
                     {orderSummary.method === "PayPhone"
                       ? orderSummary.payphoneUrl
                         ? "Toca el botón naranja de abajo para completar tu pago de forma segura en PayPhone."
-                        : "Muchas gracias por confiar en LaBody.EC. En breve nos pondremos en contacto contigo por WhatsApp para coordinar la entrega de tu pedido."
-                      : "Tu orden ya quedó reservada una sola vez. Usa el enlace de abajo si necesitas volver a abrir el detalle en WhatsApp."}
+                        : "Muchas gracias por confiar en LaBody.EC. En breve alguien de nuestro equipo se comunicará contigo por WhatsApp para coordinar la entrega de tu pedido."
+                      : "Tu orden ya quedó reservada una sola vez. En breve nos comunicaremos contigo por WhatsApp para coordinar la entrega."}
                   </p>
 
                   <div
