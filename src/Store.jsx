@@ -611,7 +611,6 @@ export default function Store() {
       return "";
     }
   });
-  // Vacío por defecto para que el cliente elija conscientemente sin equivocarse
   const [shippingMode, setShippingMode] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").shippingMode || "";
@@ -1295,6 +1294,56 @@ export default function Store() {
       cityLabel
     );
 
+    if (method === "PayPhone") {
+      try {
+        const { data: ppData, error: ppError } = await supabase.functions.invoke(
+          "payphone-create",
+          {
+            body: {
+              amount: Math.round(currentGrandTotal * 100),
+              reference: referenceCode,
+              email: customerEmail.trim(),
+              phone: customerPhone.trim(),
+              returnUrl: window.location.origin + window.location.pathname,
+            },
+          }
+        );
+
+        const redirectUrl =
+          ppData?.payWithCard || ppData?.payWithPayPhone || ppData?.url;
+
+        if (ppError) {
+          setSubmitting(false);
+          checkoutLockRef.current = false;
+          alert(
+            "Error de PayPhone: " +
+              (ppError.message || JSON.stringify(ppError))
+          );
+          return;
+        }
+
+        if (redirectUrl) {
+          setBag([]);
+          setIsFirstPurchaseEligible(false);
+          try {
+            localStorage.removeItem(STORAGE_BAG_KEY);
+          } catch {}
+          window.location.assign(redirectUrl);
+          return;
+        }
+
+        setSubmitting(false);
+        checkoutLockRef.current = false;
+        alert("PayPhone no devolvió enlace de pago: " + JSON.stringify(ppData));
+        return;
+      } catch (err) {
+        setSubmitting(false);
+        checkoutLockRef.current = false;
+        alert("No se pudo conectar con PayPhone: " + err.message);
+        return;
+      }
+    }
+
     setBag([]);
     setIsFirstPurchaseEligible(false);
     try {
@@ -1320,37 +1369,6 @@ export default function Store() {
 
     if (method === "WhatsApp") {
       window.location.href = waUrl;
-    } else if (method === "PayPhone") {
-      try {
-        const { data: ppData, error: ppError } = await supabase.functions.invoke(
-          "payphone-create",
-          {
-            body: {
-              amount: Math.round(currentGrandTotal * 100),
-              reference: referenceCode,
-              email: customerEmail.trim(),
-              phone: customerPhone.trim(),
-              returnUrl: window.location.origin + window.location.pathname,
-            },
-          }
-        );
-
-        const redirectUrl =
-          ppData?.payWithCard || ppData?.payWithPayPhone || ppData?.url;
-
-        if (ppError) {
-          alert(
-            "Error de PayPhone: " +
-              (ppError.message || JSON.stringify(ppError))
-          );
-        } else if (redirectUrl) {
-          window.location.href = redirectUrl;
-        } else {
-          alert("No se recibió el enlace de pago de PayPhone.");
-        }
-      } catch (err) {
-        alert("No se pudo conectar con PayPhone: " + err.message);
-      }
     }
   }
 
