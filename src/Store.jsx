@@ -2480,7 +2480,7 @@ export default function Store() {
                       <a
                         href={orderSummary.payphoneUrl}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel="noopener"
                         className="lb-btn-paypal"
                         style={{
                           textDecoration: "none",
