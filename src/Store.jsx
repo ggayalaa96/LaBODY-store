@@ -1322,19 +1322,30 @@ export default function Store() {
           return;
         }
 
-        if (redirectUrl) {
-          setBag([]);
-          setIsFirstPurchaseEligible(false);
-          try {
-            localStorage.removeItem(STORAGE_BAG_KEY);
-          } catch {}
-          window.location.assign(redirectUrl);
+        if (!redirectUrl) {
+          setSubmitting(false);
+          checkoutLockRef.current = false;
+          alert("Respuesta sin enlace de PayPhone: " + JSON.stringify(ppData));
           return;
         }
 
+        // Guardamos el resumen con el enlace DIRECTO de PayPhone por si iOS bloquea el redirect
         setSubmitting(false);
         checkoutLockRef.current = false;
-        alert("PayPhone no devolvió enlace de pago: " + JSON.stringify(ppData));
+        setOrderSummary({
+          orderTag,
+          method: "PayPhone",
+          subtotal: currentSubtotal,
+          discount: currentDiscount,
+          shipping: currentShipping,
+          total: currentGrandTotal,
+          payphoneUrl: redirectUrl,
+          waUrl,
+          mailUrl,
+        });
+
+        // Intentamos redirigir directo
+        window.location.href = redirectUrl;
         return;
       } catch (err) {
         setSubmitting(false);
@@ -2321,7 +2332,9 @@ export default function Store() {
                     }}
                   >
                     {orderSummary.method === "PayPhone"
-                      ? "Muchas gracias por confiar en LaBody.EC. En breve nos pondremos en contacto contigo por WhatsApp para coordinar la entrega de tu pedido."
+                      ? orderSummary.payphoneUrl
+                        ? "Toca el botón naranja de abajo para completar tu pago de forma segura en PayPhone."
+                        : "Muchas gracias por confiar en LaBody.EC. En breve nos pondremos en contacto contigo por WhatsApp para coordinar la entrega de tu pedido."
                       : "Tu orden ya quedó reservada una sola vez. Usa el enlace de abajo si necesitas volver a abrir el detalle en WhatsApp."}
                   </p>
 
@@ -2332,6 +2345,26 @@ export default function Store() {
                       gap: 10,
                     }}
                   >
+                    {orderSummary.payphoneUrl && (
+                      <a
+                        href={orderSummary.payphoneUrl}
+                        className="lb-btn-paypal"
+                        style={{
+                          textDecoration: "none",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                          gap: 8,
+                          background: "#FF6B00",
+                          borderColor: "#FF6B00",
+                          color: "#FFFFFF",
+                        }}
+                      >
+                        <PayPhoneLogoIcon size={16} />
+                        <span>IR A PAGAR EN PAYPHONE</span>
+                      </a>
+                    )}
+
                     <a
                       href={orderSummary.waUrl}
                       target="_blank"
