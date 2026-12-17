@@ -40,8 +40,25 @@ function calculateShippingInfo(rawCity = "") {
       cost: 0,
       hasCity: false,
       isLocal: false,
+      isPickup: false,
       label: "Ingresa tu ciudad para calcular",
       shortTag: "Por calcular",
+    };
+  }
+
+  if (
+    clean.includes("entrega personal") ||
+    clean.includes("acordar") ||
+    clean.includes("retiro") ||
+    clean.includes("sin envio")
+  ) {
+    return {
+      cost: 0,
+      hasCity: true,
+      isLocal: true,
+      isPickup: true,
+      label: "Retiro por el cliente / acordar (sin costo)",
+      shortTag: "Retiro por el cliente ($0.00)",
     };
   }
 
@@ -544,6 +561,7 @@ export default function Store() {
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [orderSummary, setOrderSummary] = useState(null);
+  const [paymentModal, setPaymentModal] = useState(null); // { status: "loading"|"approved"|"error", clientTxId: string }
   const [isFirstPurchaseEligible, setIsFirstPurchaseEligible] = useState(false);
   const [checkingFirstPurchase, setCheckingFirstPurchase] = useState(false);
   const checkoutLockRef = useRef(false);
@@ -601,20 +619,20 @@ export default function Store() {
     // Limpia la URL para que no se vuelva a ejecutar al recargar
     window.history.replaceState({}, document.title, window.location.pathname);
 
-    setToastMsg("⏳ Confirmando tu pago con PayPhone...");
+    setPaymentModal({ status: "loading", clientTxId });
     supabase.functions
       .invoke("payphone-confirm", {
         body: { id: Number(id), clientTxId },
       })
       .then(({ data, error }) => {
         if (!error && data?.transactionStatus === "Approved") {
-          setToastMsg(`✅ ¡Pago aprobado! Ref: ${clientTxId}`);
+          setPaymentModal({ status: "approved", clientTxId });
         } else {
-          setToastMsg("No se pudo confirmar el pago. Escríbenos por WhatsApp.");
+          setPaymentModal({ status: "error", clientTxId });
         }
       })
       .catch(() => {
-        setToastMsg("Error confirmando el pago. Escríbenos por WhatsApp.");
+        setPaymentModal({ status: "error", clientTxId });
       });
   }, []);
 
@@ -2343,6 +2361,7 @@ export default function Store() {
                           { label: "Samborondón · $2", val: "Samborondón" },
                           { label: "Daule · $2", val: "Daule" },
                           { label: "Otra ciudad / Prov. · $5", val: "Quito" },
+                          { label: "Retiro por el cliente · $0", val: "Retiro por el cliente (acordar)" },
                         ].map((opt) => {
                           const isSelected =
                             customerCity.trim().toLowerCase() ===
@@ -2443,6 +2462,7 @@ export default function Store() {
                     </div>
                     <div>• Guayaquil, Samborondón y Daule: <strong>$2.00</strong></div>
                     <div>• Otras ciudades y provincias: <strong>$5.00</strong></div>
+                    <div>• Retiro por el cliente (acordar): <strong>$0.00</strong></div>
                     <div style={{ marginTop: 4, color: "#6c6960" }}>
                       ✓ Reserva inmediata de tu prenda al confirmar
                     </div>
@@ -2497,7 +2517,13 @@ export default function Store() {
                     <span>
                       Envío{" "}
                       {shippingInfo.hasCity
-                        ? `(${shippingInfo.isLocal ? "Gye / Sambo / Daule" : "Nacional"})`
+                        ? `(${
+                            shippingInfo.isPickup
+                              ? "Retiro por el cliente"
+                              : shippingInfo.isLocal
+                              ? "Gye / Sambo / Daule"
+                              : "Nacional"
+                          })`
                         : ""}
                     </span>
                     <span>
@@ -2614,6 +2640,156 @@ export default function Store() {
             >
               ASESORÍA WHATSAPP
             </a>
+          </div>
+        </div>
+      )}
+
+      {paymentModal && (
+        <div
+          className="lb-backdrop"
+          style={{ zIndex: 10000 }}
+          onClick={() => {
+            if (paymentModal.status !== "loading") setPaymentModal(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#fbfaf7",
+              border: "1px solid #d5c3a1",
+              maxWidth: 420,
+              width: "92%",
+              padding: "32px 26px 26px",
+              textAlign: "center",
+              boxShadow: "0 18px 48px rgba(0,0,0,0.22)",
+              position: "relative",
+            }}
+          >
+            {paymentModal.status !== "loading" && (
+              <button
+                type="button"
+                className="lb-modal-close"
+                onClick={() => setPaymentModal(null)}
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            )}
+
+            <div
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: "50%",
+                margin: "0 auto 14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 24,
+                background:
+                  paymentModal.status === "approved"
+                    ? "#edf3ee"
+                    : paymentModal.status === "error"
+                    ? "#faf1f1"
+                    : "#f3efe6",
+                border:
+                  paymentModal.status === "approved"
+                    ? "1px solid #b9cdb9"
+                    : paymentModal.status === "error"
+                    ? "1px solid #e0baba"
+                    : "1px solid #dfd5c0",
+                color:
+                  paymentModal.status === "approved"
+                    ? "#1f3a25"
+                    : paymentModal.status === "error"
+                    ? "#7a232b"
+                    : "#5a4d3b",
+              }}
+            >
+              {paymentModal.status === "approved"
+                ? "✓"
+                : paymentModal.status === "error"
+                ? "!"
+                : "⏳"}
+            </div>
+
+            <div
+              style={{
+                fontFamily: "var(--serif)",
+                fontSize: 20,
+                letterSpacing: "0.06em",
+                color: "var(--ink-primary)",
+                marginBottom: 10,
+                textTransform: "uppercase",
+              }}
+            >
+              {paymentModal.status === "approved"
+                ? "¡Gracias por tu compra!"
+                : paymentModal.status === "error"
+                ? "Revisemos tu pago"
+                : "Confirmando tu pago"}
+            </div>
+
+            <p
+              style={{
+                fontSize: 13,
+                color: "var(--ink-secondary)",
+                lineHeight: 1.65,
+                marginBottom: 14,
+              }}
+            >
+              {paymentModal.status === "approved"
+                ? "Muchas gracias por realizar la compra de tu body en LaBody. Pronto nuestro personal se comunicará contigo para confirmarte el estado y la entrega de tu pedido."
+                : paymentModal.status === "error"
+                ? "No pudimos confirmar automáticamente la transacción con PayPhone. Escríbenos por WhatsApp con tu referencia y te ayudamos de inmediato."
+                : "Por favor espera unos segundos mientras confirmamos tu transacción con PayPhone..."}
+            </p>
+
+            {paymentModal.clientTxId && (
+              <div
+                style={{
+                  fontSize: 11,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "var(--ink-muted)",
+                  background: "#f2eee6",
+                  padding: "7px 12px",
+                  display: "inline-block",
+                  marginBottom: 20,
+                }}
+              >
+                Referencia: <strong>{paymentModal.clientTxId}</strong>
+              </div>
+            )}
+
+            {paymentModal.status !== "loading" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+                <button
+                  type="button"
+                  className="lb-btn-whatsapp"
+                  onClick={() => setPaymentModal(null)}
+                >
+                  Seguir viendo la colección
+                </button>
+                <a
+                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                    `Hola LaBody, realicé un pago por PayPhone con referencia ${paymentModal.clientTxId}. Quisiera consultar el estado de mi pedido.`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="lb-nav-btn"
+                  style={{
+                    textDecoration: "none",
+                    border: "1px solid var(--border-light)",
+                    padding: "10px",
+                    fontSize: 11,
+                    textAlign: "center",
+                  }}
+                >
+                  Consultar por WhatsApp
+                </a>
+              </div>
+            )}
           </div>
         </div>
       )}
