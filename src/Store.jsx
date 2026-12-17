@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import PayPhoneBox from "./PayPhoneBox";
 import "./Store.css";
 
 const WHATSAPP_NUMBER = "593963223306";
 const LABODY_EMAIL = "labodyecuador@outlook.com";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
+const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
@@ -17,6 +17,45 @@ const SIZE_CHART = [
   { size: "L", chest: "98 – 105", waist: "79 – 86", hip: "104 – 111" },
   { size: "XL", chest: "106 – 114", waist: "87 – 96", hip: "112 – 120" },
 ];
+
+function WhatsAppLogoIcon({ size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      style={{ flexShrink: 0, display: "inline-block", verticalAlign: "middle" }}
+    >
+      <circle cx="16" cy="16" r="15" fill="#25D366" />
+      <path
+        fill="#FFFFFF"
+        d="M23.3 19.2c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.5-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.4.5-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-.9-2.3-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1.1 1-1.1 2.5s1.1 3 1.3 3.2c.2.2 2.2 3.3 5.2 4.6.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.9-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.6-.4z"
+      />
+    </svg>
+  );
+}
+
+function PayPalLogoIcon({ size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      style={{ flexShrink: 0, display: "inline-block", verticalAlign: "middle" }}
+    >
+      <path
+        fill="#003087"
+        d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944.901C5.026.382 5.474 0 5.998 0h7.46c2.57 0 4.578.543 5.69 1.81 1.01 1.15 1.304 2.42 1.012 4.287-.023.143-.047.288-.077.437-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106z"
+      />
+      <path
+        fill="#0079C1"
+        d="M21.222 6.917a3.35 3.35 0 0 0-.607-.541c-.013.076-.026.175-.041.254-.93 4.778-4.005 7.201-9.138 7.201h-2.19a.563.563 0 0 0-.556.479l-1.187 7.527h-.506l-.24 1.516a.56.56 0 0 0 .554.647h3.882c.46 0 .85-.334.922-.788.06-.26.76-4.852.816-5.09a.932.932 0 0 1 .923-.788h.58c3.76 0 6.705-1.528 7.565-5.946.36-1.847.174-3.388-.777-4.471z"
+      />
+    </svg>
+  );
+}
 
 const LOCAL_SHIPPING_CITIES = [
   "guayaquil",
@@ -75,6 +114,7 @@ function calculateShippingInfo(rawCity = "") {
       cost: 2,
       hasCity: true,
       isLocal: true,
+      isPickup: false,
       label: "Envío local (Guayaquil, Samborondón y Daule)",
       shortTag: "Local ($2.00)",
     };
@@ -84,6 +124,7 @@ function calculateShippingInfo(rawCity = "") {
     cost: 5,
     hasCity: true,
     isLocal: false,
+    isPickup: false,
     label: "Envío nacional a otras ciudades y provincias",
     shortTag: "Nacional ($5.00)",
   };
@@ -91,7 +132,7 @@ function calculateShippingInfo(rawCity = "") {
 
 function isHolidaySeason() {
   const now = new Date();
-  const month = now.getMonth();
+  const month = now.getMonth(); // 11 = Diciembre, 0 = Enero
   const day = now.getDate();
   return month === 11 || (month === 0 && day <= 1);
 }
@@ -561,11 +602,11 @@ export default function Store() {
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [orderSummary, setOrderSummary] = useState(null);
-  const [paymentModal, setPaymentModal] = useState(null); // { status: "loading"|"approved"|"error", clientTxId: string }
   const [isFirstPurchaseEligible, setIsFirstPurchaseEligible] = useState(false);
   const [checkingFirstPurchase, setCheckingFirstPurchase] = useState(false);
   const checkoutLockRef = useRef(false);
 
+  // Guarda automáticamente el carrito en el navegador del cliente
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(bag));
@@ -574,6 +615,7 @@ export default function Store() {
     }
   }, [bag]);
 
+  // Guarda automáticamente los datos del cliente para futuras compras
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -609,33 +651,7 @@ export default function Store() {
     };
   }, []);
 
-  // Confirma automáticamente el pago cuando PayPhone redirige de vuelta
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get("id");
-    const clientTxId = params.get("clientTransactionId");
-    if (!id || !clientTxId) return;
-
-    // Limpia la URL para que no se vuelva a ejecutar al recargar
-    window.history.replaceState({}, document.title, window.location.pathname);
-
-    setPaymentModal({ status: "loading", clientTxId });
-    supabase.functions
-      .invoke("payphone-confirm", {
-        body: { id: Number(id), clientTxId },
-      })
-      .then(({ data, error }) => {
-        if (!error && data?.transactionStatus === "Approved") {
-          setPaymentModal({ status: "approved", clientTxId });
-        } else {
-          setPaymentModal({ status: "error", clientTxId });
-        }
-      })
-      .catch(() => {
-        setPaymentModal({ status: "error", clientTxId });
-      });
-  }, []);
-
+  // Sincroniza el carrito guardado con el stock real cuando vuelve el cliente
   useEffect(() => {
     if (rows.length === 0 || bag.length === 0) return;
 
@@ -676,6 +692,7 @@ export default function Store() {
     return () => clearTimeout(t);
   }, [toastMsg]);
 
+  // Verifica de forma permanente (todo el año) si es la primera compra del cliente
   useEffect(() => {
     const digits = String(customerPhone || "").replace(/\D/g, "");
     if (digits.length < 9) {
@@ -996,7 +1013,7 @@ export default function Store() {
       ``,
       `*Subtotal prendas:* $${subtotalAmount.toFixed(2)}`,
       discountAmount > 0
-        ? `*Descuento 1ra compra (10%):* -$${discountAmount.toFixed(2)}`
+        ? `*Descuento primera compra (10%):* -$${discountAmount.toFixed(2)}`
         : "",
       `*Envío (${customerCity.trim()}):* $${shippingCost.toFixed(2)}`,
       `*Total a pagar:* $${totalAmount.toFixed(2)}`,
@@ -1037,7 +1054,7 @@ export default function Store() {
       ``,
       `Subtotal prendas: $${subtotalAmount.toFixed(2)}`,
       discountAmount > 0
-        ? `Descuento 1ra compra (10%): -$${discountAmount.toFixed(2)}`
+        ? `Descuento primera compra (10%): -$${discountAmount.toFixed(2)}`
         : "",
       `Envío (${customerCity.trim()}): $${shippingCost.toFixed(2)}`,
       `Total a pagar: $${totalAmount.toFixed(2)}`,
@@ -1073,6 +1090,14 @@ export default function Store() {
     }
     if (!customerCity.trim()) {
       setFeedbackMsg("Por favor selecciona o escribe tu ciudad para calcular el envío.");
+      return;
+    }
+    if (!customerAddress.trim()) {
+      setFeedbackMsg("Por favor ingresa tu dirección o referencia de entrega.");
+      return;
+    }
+    if (method === "PayPal" && !customerEmail.trim()) {
+      setFeedbackMsg("Por favor ingresa tu correo electrónico para enviarte tu comprobante de compra.");
       return;
     }
 
@@ -1146,6 +1171,21 @@ export default function Store() {
       // ignorar si aún no existe Edge Function
     }
 
+    // Dispara notificación push instantánea a la app de inventario (labody-ec)
+    try {
+      supabase.functions
+        .invoke("send-push", {
+          body: {
+            title: `🛍️ Nuevo pedido LaBody${orderTag}`,
+            body: `${customerName.trim()} · $${currentGrandTotal.toFixed(2)} (${method})`,
+            url: "/",
+          },
+        })
+        .catch(() => {});
+    } catch {
+      // ignorar si falla el push
+    }
+
     const waUrl = buildWhatsAppOrderUrl(
       orderTag,
       currentItems,
@@ -1155,6 +1195,7 @@ export default function Store() {
       currentGrandTotal,
       method
     );
+    const paypalUrl = `${PAYPAL_ME_URL}/${currentGrandTotal.toFixed(2)}`;
     const mailUrl = buildEmailOrderUrl(
       orderTag,
       currentItems,
@@ -1179,20 +1220,20 @@ export default function Store() {
 
     setOrderSummary({
       orderTag,
-      referenceCode,
       method,
       subtotal: currentSubtotal,
       discount: currentDiscount,
       shipping: currentShipping,
       total: currentGrandTotal,
-      customerEmail: customerEmail.trim(),
-      customerPhone: customerPhone.trim(),
       waUrl,
+      paypalUrl,
       mailUrl,
     });
 
     if (method === "WhatsApp") {
       window.location.href = waUrl;
+    } else if (method === "PayPal") {
+      window.location.href = paypalUrl;
     }
   }
 
@@ -1287,6 +1328,7 @@ export default function Store() {
         `}</style>
       )}
 
+      {/* Lluvia navideña de copos y destellos durante los primeros 15 segundos */}
       {showSnow && (
         <div className="lb-snow-layer" aria-hidden="true">
           {SNOW_FLAKES.map((flake, idx) => (
@@ -1578,7 +1620,9 @@ export default function Store() {
       <main id="catalogo" className="lb-catalog-section">
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">
-            {holidayActive ? "COLECCIÓN BODYS" : "NUESTROS MODELOS"}
+            {holidayActive
+              ? "COLECCIÓN BODYS"
+              : "NUESTROS MODELOS"}
           </h2>
           <p className="lb-section-sub">
             {holidayActive
@@ -1718,7 +1762,7 @@ export default function Store() {
                           className="lb-overlay-btn"
                           onClick={() => openProductModal(product)}
                         >
-                          ELEGIR TALLA / PAGAR
+                          ELEGIR TALLA / PAYPAL
                         </button>
                       </div>
                     )}
@@ -1826,6 +1870,7 @@ export default function Store() {
                 </div>
               )}
 
+              {/* Selector discreto de ángulos (Frente / Espalda) */}
               {hasBackAngle && (
                 <div
                   style={{
@@ -2136,7 +2181,7 @@ export default function Store() {
                     }}
                   >
                     Tu orden ya quedó reservada una sola vez. Usa los enlaces de
-                    abajo si necesitas completar tu pago o abrir tu respaldo:
+                    abajo si necesitas volver a abrir el pago o tu respaldo:
                   </p>
 
                   <div
@@ -2146,30 +2191,25 @@ export default function Store() {
                       gap: 10,
                     }}
                   >
-                    {orderSummary.method === "PayPhone" && (
-                      <div style={{ textAlign: "left" }}>
-                        <div
-                          style={{
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            color: "#1c2b21",
-                            marginBottom: 6,
-                            textAlign: "center",
-                          }}
-                        >
-                          1. Completa tu pago seguro con tarjeta:
-                        </div>
-                        <PayPhoneBox
-                          amount={orderSummary.total ?? orderSummary.subtotal}
-                          clientTransactionId={
-                            orderSummary.referenceCode ||
-                            `LB-${Date.now().toString().slice(-6)}`
-                          }
-                          reference={`LaBody Ecuador Pedido${orderSummary.orderTag}`}
-                          email={orderSummary.customerEmail}
-                          phoneNumber={orderSummary.customerPhone}
-                        />
-                      </div>
+                    {orderSummary.method === "PayPal" && (
+                      <a
+                        href={orderSummary.paypalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="lb-btn-paypal"
+                        style={{
+                          textDecoration: "none",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                        }}
+                      >
+                        <PayPalLogoIcon size={15} />
+                        <span>
+                          1. IR A PAGAR CON PAYPAL ($
+                          {(orderSummary.total ?? orderSummary.subtotal).toFixed(2)})
+                        </span>
+                      </a>
                     )}
 
                     <a
@@ -2184,9 +2224,12 @@ export default function Store() {
                         alignItems: "center",
                       }}
                     >
-                      {orderSummary.method === "PayPhone"
-                        ? "2. ENVIAR ORDEN A WHATSAPP LaBody"
-                        : "ABRIR PEDIDO EN WHATSAPP"}
+                      <WhatsAppLogoIcon size={16} />
+                      <span>
+                        {orderSummary.method === "PayPal"
+                          ? "2. ENVIAR ORDEN A WHATSAPP LaBody"
+                          : "ABRIR PEDIDO EN WHATSAPP"}
+                      </span>
                     </a>
 
                     <a
@@ -2399,73 +2442,58 @@ export default function Store() {
 
                     <input
                       className="lb-input"
-                      placeholder="Dirección de entrega o referencia"
+                      placeholder="Dirección de entrega o referencia *"
                       value={customerAddress}
-                      onChange={(e) => setCustomerAddress(e.target.value)}
+                      onChange={(e) => {
+                        setCustomerAddress(e.target.value);
+                        if (feedbackMsg) setFeedbackMsg("");
+                      }}
                     />
                   </div>
 
                   {isFirstPurchaseEligible ? (
                     <div
                       style={{
-                        marginTop: 12,
-                        padding: "10px 12px",
+                        marginTop: 10,
+                        padding: "8px 11px",
                         background: "#edf3ee",
                         border: "1px solid #b9cdb9",
                         color: "#1f3a25",
-                        fontSize: 11.5,
-                        lineHeight: 1.45,
+                        fontSize: 11,
+                        lineHeight: 1.4,
                       }}
                     >
-                      <strong>✨ ¡10% OFF activado por tu primera compra!</strong>
-                      <div style={{ fontSize: 10.5, marginTop: 2 }}>
-                        Ahorras <strong>${firstPurchaseDiscount.toFixed(2)}</strong> en tus prendas al confirmar este pedido.
-                      </div>
+                      ✨ <strong>10% OFF primera compra activado</strong> · Ahorras{" "}
+                      <strong>${firstPurchaseDiscount.toFixed(2)}</strong>
                     </div>
                   ) : (
                     <div
                       style={{
-                        marginTop: 12,
-                        padding: "9px 12px",
+                        marginTop: 10,
+                        padding: "8px 11px",
                         background: "var(--bg-ivory)",
                         border: "1px solid var(--border-light)",
                         color: "var(--ink-secondary)",
                         fontSize: 11,
-                        lineHeight: 1.45,
+                        lineHeight: 1.4,
                       }}
                     >
                       {checkingFirstPurchase
                         ? "Verificando beneficio de primera compra..."
-                        : "✨ ¿Es tu primera compra en LaBody? Ingresa tu WhatsApp arriba para aplicar tu 10% de descuento."}
+                        : "✨ Primera compra: 10% OFF automático al ingresar tu WhatsApp."}
                     </div>
                   )}
 
                   <div
                     style={{
-                      marginTop: 10,
-                      padding: "11px 12px",
-                      background: "#f8f7f4",
-                      border: "1px solid #ece9e2",
-                      fontSize: 11,
-                      color: "#555",
-                      lineHeight: 1.6,
+                      marginTop: 6,
+                      fontSize: 10.5,
+                      color: "var(--ink-muted)",
+                      lineHeight: 1.45,
+                      paddingLeft: 2,
                     }}
                   >
-                    <div
-                      style={{
-                        fontWeight: 600,
-                        color: "var(--ink-primary)",
-                        marginBottom: 2,
-                      }}
-                    >
-                      Tarifas de envío a domicilio:
-                    </div>
-                    <div>• Guayaquil, Samborondón y Daule: <strong>$2.00</strong></div>
-                    <div>• Otras ciudades y provincias: <strong>$5.00</strong></div>
-                    <div>• Retiro por el cliente (acordar): <strong>$0.00</strong></div>
-                    <div style={{ marginTop: 4, color: "#6c6960" }}>
-                      ✓ Reserva inmediata de tu prenda al confirmar
-                    </div>
+                    ✓ Reserva inmediata de tu prenda al confirmar el pedido
                   </div>
                 </>
               )}
@@ -2502,7 +2530,7 @@ export default function Store() {
                         fontWeight: 600,
                       }}
                     >
-                      <span>Descuento 1ra compra (10%)</span>
+                      <span>Descuento primera compra (10%)</span>
                       <span>-${firstPurchaseDiscount.toFixed(2)}</span>
                     </div>
                   )}
@@ -2549,16 +2577,37 @@ export default function Store() {
                   className="lb-btn-whatsapp"
                   disabled={submitting}
                   onClick={() => processCheckout("WhatsApp")}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                  }}
                 >
-                  ✆ {submitting ? "Reservando..." : `Pedir por WhatsApp ($${grandTotal.toFixed(2)})`}
+                  <WhatsAppLogoIcon size={18} />
+                  <span>
+                    {submitting
+                      ? "Reservando..."
+                      : `Pedir por WhatsApp ($${grandTotal.toFixed(2)})`}
+                  </span>
                 </button>
                 <button
                   className="lb-btn-paypal"
-                  style={{ background: "#ff6600", borderColor: "#ff6600" }}
                   disabled={submitting}
-                  onClick={() => processCheckout("PayPhone")}
+                  onClick={() => processCheckout("PayPal")}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                  }}
                 >
-                  💳 {submitting ? "Preparando pago..." : `Pagar con Tarjeta / PayPhone ($${grandTotal.toFixed(2)})`}
+                  <PayPalLogoIcon size={17} />
+                  <span>
+                    {submitting
+                      ? "Procesando..."
+                      : `Pagar con PayPal ($${grandTotal.toFixed(2)})`}
+                  </span>
                 </button>
               </div>
             )}
@@ -2640,156 +2689,6 @@ export default function Store() {
             >
               ASESORÍA WHATSAPP
             </a>
-          </div>
-        </div>
-      )}
-
-      {paymentModal && (
-        <div
-          className="lb-backdrop"
-          style={{ zIndex: 10000 }}
-          onClick={() => {
-            if (paymentModal.status !== "loading") setPaymentModal(null);
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#fbfaf7",
-              border: "1px solid #d5c3a1",
-              maxWidth: 420,
-              width: "92%",
-              padding: "32px 26px 26px",
-              textAlign: "center",
-              boxShadow: "0 18px 48px rgba(0,0,0,0.22)",
-              position: "relative",
-            }}
-          >
-            {paymentModal.status !== "loading" && (
-              <button
-                type="button"
-                className="lb-modal-close"
-                onClick={() => setPaymentModal(null)}
-                aria-label="Cerrar"
-              >
-                ✕
-              </button>
-            )}
-
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: "50%",
-                margin: "0 auto 14px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 24,
-                background:
-                  paymentModal.status === "approved"
-                    ? "#edf3ee"
-                    : paymentModal.status === "error"
-                    ? "#faf1f1"
-                    : "#f3efe6",
-                border:
-                  paymentModal.status === "approved"
-                    ? "1px solid #b9cdb9"
-                    : paymentModal.status === "error"
-                    ? "1px solid #e0baba"
-                    : "1px solid #dfd5c0",
-                color:
-                  paymentModal.status === "approved"
-                    ? "#1f3a25"
-                    : paymentModal.status === "error"
-                    ? "#7a232b"
-                    : "#5a4d3b",
-              }}
-            >
-              {paymentModal.status === "approved"
-                ? "✓"
-                : paymentModal.status === "error"
-                ? "!"
-                : "⏳"}
-            </div>
-
-            <div
-              style={{
-                fontFamily: "var(--serif)",
-                fontSize: 20,
-                letterSpacing: "0.06em",
-                color: "var(--ink-primary)",
-                marginBottom: 10,
-                textTransform: "uppercase",
-              }}
-            >
-              {paymentModal.status === "approved"
-                ? "¡Gracias por tu compra!"
-                : paymentModal.status === "error"
-                ? "Revisemos tu pago"
-                : "Confirmando tu pago"}
-            </div>
-
-            <p
-              style={{
-                fontSize: 13,
-                color: "var(--ink-secondary)",
-                lineHeight: 1.65,
-                marginBottom: 14,
-              }}
-            >
-              {paymentModal.status === "approved"
-                ? "Muchas gracias por realizar la compra de tu body en LaBody. Pronto nuestro personal se comunicará contigo para confirmarte el estado y la entrega de tu pedido."
-                : paymentModal.status === "error"
-                ? "No pudimos confirmar automáticamente la transacción con PayPhone. Escríbenos por WhatsApp con tu referencia y te ayudamos de inmediato."
-                : "Por favor espera unos segundos mientras confirmamos tu transacción con PayPhone..."}
-            </p>
-
-            {paymentModal.clientTxId && (
-              <div
-                style={{
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "var(--ink-muted)",
-                  background: "#f2eee6",
-                  padding: "7px 12px",
-                  display: "inline-block",
-                  marginBottom: 20,
-                }}
-              >
-                Referencia: <strong>{paymentModal.clientTxId}</strong>
-              </div>
-            )}
-
-            {paymentModal.status !== "loading" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-                <button
-                  type="button"
-                  className="lb-btn-whatsapp"
-                  onClick={() => setPaymentModal(null)}
-                >
-                  Seguir viendo la colección
-                </button>
-                <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                    `Hola LaBody, realicé un pago por PayPhone con referencia ${paymentModal.clientTxId}. Quisiera consultar el estado de mi pedido.`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="lb-nav-btn"
-                  style={{
-                    textDecoration: "none",
-                    border: "1px solid var(--border-light)",
-                    padding: "10px",
-                    fontSize: 11,
-                    textAlign: "center",
-                  }}
-                >
-                  Consultar por WhatsApp
-                </a>
-              </div>
-            )}
           </div>
         </div>
       )}
