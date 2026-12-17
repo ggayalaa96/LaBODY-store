@@ -684,7 +684,7 @@ export default function Store() {
     };
   }, []);
 
-  // Detecta si el cliente acaba de regresar de PayPhone con el pago aprobado
+  // Detecta el regreso de PayPhone y CONFIRMA el cobro para evitar el reverso a los 5 min
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
@@ -695,11 +695,18 @@ export default function Store() {
       .invoke("payphone-confirm", {
         body: { id: Number(id), clientTxId: clientTransactionId },
       })
-      .then(() => {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Error confirmando PayPhone:", error);
+          alert(
+            "Estamos verificando tu pago. Escríbenos por WhatsApp con tu ref: " +
+              clientTransactionId
+          );
+        }
         setOrderSummary({
           orderTag: ` #${clientTransactionId}`,
           method: "PayPhone",
-          isConfirmedReturn: true,
+          isConfirmedReturn: !error,
           subtotal: 0,
           discount: 0,
           shipping: 0,
@@ -712,7 +719,9 @@ export default function Store() {
         setBagOpen(true);
         window.history.replaceState({}, document.title, window.location.pathname);
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error("Fallo de red confirmando PayPhone:", err);
+      });
   }, []);
 
   useEffect(() => {
@@ -1314,14 +1323,26 @@ export default function Store() {
               reference: referenceCode,
               email: customerEmail.trim(),
               phone: customerPhone.trim(),
+              returnUrl: window.location.origin + window.location.pathname,
             },
           }
         );
-        if (!ppError && ppData?.payWithCard) {
-          window.location.href = ppData.payWithCard;
+
+        const redirectUrl =
+          ppData?.payWithCard || ppData?.payWithPayPhone || ppData?.url;
+
+        if (ppError) {
+          alert(
+            "Error de PayPhone: " +
+              (ppError.message || JSON.stringify(ppError))
+          );
+        } else if (redirectUrl) {
+          window.location.href = redirectUrl;
+        } else {
+          alert("No se recibió el enlace de pago de PayPhone.");
         }
       } catch (err) {
-        console.warn("Redirección PayPhone pendiente:", err);
+        alert("No se pudo conectar con PayPhone: " + err.message);
       }
     }
   }
@@ -1708,9 +1729,7 @@ export default function Store() {
       <main id="catalogo" className="lb-catalog-section">
         <div className="lb-catalog-heading">
           <h2 className="lb-section-title">
-            {holidayActive
-              ? "COLECCIÓN BODYS"
-              : "NUESTROS MODELOS"}
+            {holidayActive ? "COLECCIÓN BODYS" : "NUESTROS MODELOS"}
           </h2>
           <p className="lb-section-sub">
             {holidayActive
