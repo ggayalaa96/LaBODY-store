@@ -5,7 +5,6 @@ import "./Store.css";
 const WHATSAPP_NUMBER = "593963223306";
 const LABODY_EMAIL = "labodyecuador@outlook.com";
 const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
-const PAYPAL_ME_URL = "https://www.paypal.com/paypalme/labodyec";
 
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
@@ -36,7 +35,7 @@ function WhatsAppLogoIcon({ size = 18 }) {
   );
 }
 
-function PayPalLogoIcon({ size = 18 }) {
+function PayPhoneLogoIcon({ size = 18 }) {
   return (
     <svg
       width={size}
@@ -45,13 +44,10 @@ function PayPalLogoIcon({ size = 18 }) {
       aria-hidden="true"
       style={{ flexShrink: 0, display: "inline-block", verticalAlign: "middle" }}
     >
+      <rect width="24" height="24" rx="5" fill="#FF6B00" />
       <path
-        fill="#003087"
-        d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944.901C5.026.382 5.474 0 5.998 0h7.46c2.57 0 4.578.543 5.69 1.81 1.01 1.15 1.304 2.42 1.012 4.287-.023.143-.047.288-.077.437-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106z"
-      />
-      <path
-        fill="#0079C1"
-        d="M21.222 6.917a3.35 3.35 0 0 0-.607-.541c-.013.076-.026.175-.041.254-.93 4.778-4.005 7.201-9.138 7.201h-2.19a.563.563 0 0 0-.556.479l-1.187 7.527h-.506l-.24 1.516a.56.56 0 0 0 .554.647h3.882c.46 0 .85-.334.922-.788.06-.26.76-4.852.816-5.09a.932.932 0 0 1 .923-.788h.58c3.76 0 6.705-1.528 7.565-5.946.36-1.847.174-3.388-.777-4.471z"
+        d="M7.5 17.5V6.8h4.8c2.4 0 4 1.3 4 3.4 0 2.2-1.6 3.5-4.1 3.5H10v3.8H7.5zm2.5-5.9h2c1.1 0 1.8-.5 1.8-1.4 0-.9-.7-1.4-1.8-1.4h-2v2.8z"
+        fill="#FFFFFF"
       />
     </svg>
   );
@@ -67,7 +63,38 @@ const LOCAL_SHIPPING_CITIES = [
   "la aurora",
 ];
 
-function calculateShippingInfo(rawCity = "") {
+function calculateShippingInfo(rawCity = "", mode = "") {
+  if (mode === "pickup") {
+    return {
+      cost: 0,
+      hasCity: true,
+      isLocal: true,
+      isPickup: true,
+      label: "Retiro por el cliente (sin costo)",
+      shortTag: "Retiro ($0.00)",
+    };
+  }
+  if (mode === "local") {
+    return {
+      cost: 2,
+      hasCity: true,
+      isLocal: true,
+      isPickup: false,
+      label: "Envío local (Guayaquil, Samborondón y Daule)",
+      shortTag: "Local ($2.00)",
+    };
+  }
+  if (mode === "national") {
+    return {
+      cost: 5,
+      hasCity: true,
+      isLocal: false,
+      isPickup: false,
+      label: "Envío nacional a otras ciudades y provincias",
+      shortTag: "Nacional ($5.00)",
+    };
+  }
+
   const clean = String(rawCity || "")
     .trim()
     .toLowerCase()
@@ -80,7 +107,7 @@ function calculateShippingInfo(rawCity = "") {
       hasCity: false,
       isLocal: false,
       isPickup: false,
-      label: "Ingresa tu ciudad para calcular",
+      label: "Selecciona el tipo de entrega",
       shortTag: "Por calcular",
     };
   }
@@ -96,8 +123,8 @@ function calculateShippingInfo(rawCity = "") {
       hasCity: true,
       isLocal: true,
       isPickup: true,
-      label: "Retiro por el cliente / acordar (sin costo)",
-      shortTag: "Retiro por el cliente ($0.00)",
+      label: "Retiro por el cliente (sin costo)",
+      shortTag: "Retiro ($0.00)",
     };
   }
 
@@ -132,7 +159,7 @@ function calculateShippingInfo(rawCity = "") {
 
 function isHolidaySeason() {
   const now = new Date();
-  const month = now.getMonth(); // 11 = Diciembre, 0 = Enero
+  const month = now.getMonth();
   const day = now.getDate();
   return month === 11 || (month === 0 && day <= 1);
 }
@@ -584,6 +611,13 @@ export default function Store() {
       return "";
     }
   });
+  const [shippingMode, setShippingMode] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").shippingMode || "local";
+    } catch {
+      return "local";
+    }
+  });
   const [customerCity, setCustomerCity] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_CUSTOMER_KEY) || "{}").city || "";
@@ -606,7 +640,6 @@ export default function Store() {
   const [checkingFirstPurchase, setCheckingFirstPurchase] = useState(false);
   const checkoutLockRef = useRef(false);
 
-  // Guarda automáticamente el carrito en el navegador del cliente
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(bag));
@@ -615,7 +648,6 @@ export default function Store() {
     }
   }, [bag]);
 
-  // Guarda automáticamente los datos del cliente para futuras compras
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -626,12 +658,13 @@ export default function Store() {
           email: customerEmail,
           city: customerCity,
           address: customerAddress,
+          shippingMode,
         })
       );
     } catch {
       // ignorar si storage está bloqueado
     }
-  }, [customerName, customerPhone, customerEmail, customerCity, customerAddress]);
+  }, [customerName, customerPhone, customerEmail, customerCity, customerAddress, shippingMode]);
 
   useEffect(() => {
     trackWebEvent("page_view");
@@ -651,7 +684,37 @@ export default function Store() {
     };
   }, []);
 
-  // Sincroniza el carrito guardado con el stock real cuando vuelve el cliente
+  // Detecta si el cliente acaba de regresar de PayPhone con el pago aprobado
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    const clientTransactionId = params.get("clientTransactionId");
+    if (!id || !clientTransactionId) return;
+
+    supabase.functions
+      .invoke("payphone-confirm", {
+        body: { id: Number(id), clientTxId: clientTransactionId },
+      })
+      .then(() => {
+        setOrderSummary({
+          orderTag: ` #${clientTransactionId}`,
+          method: "PayPhone",
+          isConfirmedReturn: true,
+          subtotal: 0,
+          discount: 0,
+          shipping: 0,
+          total: 0,
+          waUrl: `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+            `Hola *LaBody.EC*, ya completé mi pago por PayPhone (Ref: ${clientTransactionId}). Quedo atenta para coordinar la entrega.`
+          )}`,
+          mailUrl: `mailto:${LABODY_EMAIL}`,
+        });
+        setBagOpen(true);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (rows.length === 0 || bag.length === 0) return;
 
@@ -692,7 +755,6 @@ export default function Store() {
     return () => clearTimeout(t);
   }, [toastMsg]);
 
-  // Verifica de forma permanente (todo el año) si es la primera compra del cliente
   useEffect(() => {
     const digits = String(customerPhone || "").replace(/\D/g, "");
     if (digits.length < 9) {
@@ -987,7 +1049,7 @@ export default function Store() {
     ? Number((subtotal * 0.1).toFixed(2))
     : 0;
   const discountedSubtotal = Math.max(0, subtotal - firstPurchaseDiscount);
-  const shippingInfo = calculateShippingInfo(customerCity);
+  const shippingInfo = calculateShippingInfo(customerCity, shippingMode);
   const grandTotal = discountedSubtotal + shippingInfo.cost;
 
   function buildWhatsAppOrderUrl(
@@ -997,7 +1059,8 @@ export default function Store() {
     discountAmount,
     shippingCost,
     totalAmount,
-    methodLabel
+    methodLabel,
+    cityLabel
   ) {
     const lines = itemsList.map(
       (i) =>
@@ -1015,14 +1078,15 @@ export default function Store() {
       discountAmount > 0
         ? `*Descuento primera compra (10%):* -$${discountAmount.toFixed(2)}`
         : "",
-      `*Envío (${customerCity.trim()}):* $${shippingCost.toFixed(2)}`,
+      `*Entrega (${cityLabel}):* $${shippingCost.toFixed(2)}`,
       `*Total a pagar:* $${totalAmount.toFixed(2)}`,
       `*Método de pago:* ${methodLabel}`,
       `*Nombre:* ${customerName.trim()}`,
       `*WhatsApp:* ${customerPhone.trim()}`,
       customerEmail.trim() ? `*Correo:* ${customerEmail.trim()}` : "",
-      customerCity.trim() ? `*Ciudad:* ${customerCity.trim()}` : "",
-      customerAddress.trim() ? `*Dirección:* ${customerAddress.trim()}` : "",
+      customerAddress.trim() && shippingMode !== "pickup"
+        ? `*Dirección:* ${customerAddress.trim()}`
+        : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -1037,7 +1101,8 @@ export default function Store() {
     discountAmount,
     shippingCost,
     totalAmount,
-    methodLabel
+    methodLabel,
+    cityLabel
   ) {
     const lines = itemsList.map(
       (i) =>
@@ -1056,14 +1121,15 @@ export default function Store() {
       discountAmount > 0
         ? `Descuento primera compra (10%): -$${discountAmount.toFixed(2)}`
         : "",
-      `Envío (${customerCity.trim()}): $${shippingCost.toFixed(2)}`,
+      `Entrega (${cityLabel}): $${shippingCost.toFixed(2)}`,
       `Total a pagar: $${totalAmount.toFixed(2)}`,
       `Método de pago: ${methodLabel}`,
       `Cliente: ${customerName.trim()}`,
       `WhatsApp: ${customerPhone.trim()}`,
       customerEmail.trim() ? `Correo cliente: ${customerEmail.trim()}` : "",
-      customerCity.trim() ? `Ciudad: ${customerCity.trim()}` : "",
-      customerAddress.trim() ? `Dirección: ${customerAddress.trim()}` : "",
+      customerAddress.trim() && shippingMode !== "pickup"
+        ? `Dirección: ${customerAddress.trim()}`
+        : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -1088,16 +1154,16 @@ export default function Store() {
       setFeedbackMsg("Por favor ingresa tu número de WhatsApp para coordinar la entrega.");
       return;
     }
-    if (!customerCity.trim()) {
-      setFeedbackMsg("Por favor selecciona o escribe tu ciudad para calcular el envío.");
+    if (shippingMode !== "pickup" && !customerCity.trim()) {
+      setFeedbackMsg("Por favor indica tu ciudad para calcular el envío.");
       return;
     }
-    if (!customerAddress.trim()) {
+    if (shippingMode !== "pickup" && !customerAddress.trim()) {
       setFeedbackMsg("Por favor ingresa tu dirección o referencia de entrega.");
       return;
     }
-    if (method === "PayPal" && !customerEmail.trim()) {
-      setFeedbackMsg("Por favor ingresa tu correo electrónico para enviarte tu comprobante de compra.");
+    if (method === "PayPhone" && !customerEmail.trim()) {
+      setFeedbackMsg("Por favor ingresa tu correo electrónico para tu comprobante de pago.");
       return;
     }
 
@@ -1112,6 +1178,10 @@ export default function Store() {
     const currentGrandTotal =
       Math.max(0, currentSubtotal - currentDiscount) + currentShipping;
     const referenceCode = `LB-${Date.now().toString().slice(-6)}`;
+    const cityLabel =
+      shippingMode === "pickup"
+        ? "Retiro por el cliente"
+        : customerCity.trim();
 
     const itemsPayload = currentItems.map((i) => ({
       product_id: i.productId,
@@ -1124,14 +1194,16 @@ export default function Store() {
 
     const discountNote =
       currentDiscount > 0 ? ` | Desc. 1ra compra 10%: -$${currentDiscount.toFixed(2)}` : "";
-    const deliveryNote = `Envío: $${currentShipping.toFixed(2)}${discountNote} | ${customerAddress.trim()} | Ref: ${referenceCode}`;
+    const addressText =
+      shippingMode === "pickup" ? "Retiro por el cliente (acordar)" : customerAddress.trim();
+    const deliveryNote = `Envío: $${currentShipping.toFixed(2)}${discountNote} | ${addressText} | Ref: ${referenceCode}`;
 
     let orderTag = ` #${referenceCode}`;
     try {
       const { data, error } = await supabase.rpc("create_web_order", {
         p_customer_name: customerName.trim(),
         p_customer_phone: customerPhone.trim(),
-        p_customer_city: customerCity.trim(),
+        p_customer_city: cityLabel,
         p_delivery_address: customerEmail.trim()
           ? `Correo: ${customerEmail.trim()} | ${deliveryNote}`
           : deliveryNote,
@@ -1160,8 +1232,8 @@ export default function Store() {
               name: customerName.trim(),
               phone: customerPhone.trim(),
               email: customerEmail.trim(),
-              city: customerCity.trim(),
-              address: customerAddress.trim(),
+              city: cityLabel,
+              address: addressText,
             },
             items: currentItems,
           },
@@ -1171,7 +1243,7 @@ export default function Store() {
       // ignorar si aún no existe Edge Function
     }
 
-    // Dispara notificación push instantánea a la app de inventario (labody-ec)
+    // Notificación push instantánea a la app de inventario (labody-ec)
     try {
       supabase.functions
         .invoke("send-push", {
@@ -1193,9 +1265,9 @@ export default function Store() {
       currentDiscount,
       currentShipping,
       currentGrandTotal,
-      method
+      method,
+      cityLabel
     );
-    const paypalUrl = `${PAYPAL_ME_URL}/${currentGrandTotal.toFixed(2)}`;
     const mailUrl = buildEmailOrderUrl(
       orderTag,
       currentItems,
@@ -1203,7 +1275,8 @@ export default function Store() {
       currentDiscount,
       currentShipping,
       currentGrandTotal,
-      method
+      method,
+      cityLabel
     );
 
     setBag([]);
@@ -1226,14 +1299,30 @@ export default function Store() {
       shipping: currentShipping,
       total: currentGrandTotal,
       waUrl,
-      paypalUrl,
       mailUrl,
     });
 
     if (method === "WhatsApp") {
       window.location.href = waUrl;
-    } else if (method === "PayPal") {
-      window.location.href = paypalUrl;
+    } else if (method === "PayPhone") {
+      try {
+        const { data: ppData, error: ppError } = await supabase.functions.invoke(
+          "payphone-create",
+          {
+            body: {
+              amount: Math.round(currentGrandTotal * 100),
+              reference: referenceCode,
+              email: customerEmail.trim(),
+              phone: customerPhone.trim(),
+            },
+          }
+        );
+        if (!ppError && ppData?.payWithCard) {
+          window.location.href = ppData.payWithCard;
+        }
+      } catch (err) {
+        console.warn("Redirección PayPhone pendiente:", err);
+      }
     }
   }
 
@@ -1328,7 +1417,6 @@ export default function Store() {
         `}</style>
       )}
 
-      {/* Lluvia navideña de copos y destellos durante los primeros 15 segundos */}
       {showSnow && (
         <div className="lb-snow-layer" aria-hidden="true">
           {SNOW_FLAKES.map((flake, idx) => (
@@ -1762,7 +1850,7 @@ export default function Store() {
                           className="lb-overlay-btn"
                           onClick={() => openProductModal(product)}
                         >
-                          ELEGIR TALLA / PAYPAL
+                          ELEGIR TALLA / PAYPHONE
                         </button>
                       </div>
                     )}
@@ -1870,7 +1958,6 @@ export default function Store() {
                 </div>
               )}
 
-              {/* Selector discreto de ángulos (Frente / Espalda) */}
               {hasBackAngle && (
                 <div
                   style={{
@@ -2155,7 +2242,7 @@ export default function Store() {
                   style={{
                     background: "#f8f7f4",
                     border: "1px solid #dedad0",
-                    padding: "18px 16px",
+                    padding: "20px 16px",
                     textAlign: "center",
                     marginTop: 12,
                   }}
@@ -2170,18 +2257,28 @@ export default function Store() {
                       marginBottom: 8,
                     }}
                   >
-                    ¡Pedido{orderSummary.orderTag} registrado!
+                    ¡Gracias por tu compra! ✨
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 11.5,
+                      color: "#6b655c",
+                      marginBottom: 10,
+                    }}
+                  >
+                    Pedido{orderSummary.orderTag} registrado
                   </div>
                   <p
                     style={{
                       fontSize: 12,
-                      color: "#555",
-                      lineHeight: 1.5,
+                      color: "#444",
+                      lineHeight: 1.55,
                       marginBottom: 16,
                     }}
                   >
-                    Tu orden ya quedó reservada una sola vez. Usa los enlaces de
-                    abajo si necesitas volver a abrir el pago o tu respaldo:
+                    {orderSummary.method === "PayPhone"
+                      ? "Muchas gracias por confiar en LaBody.EC. En breve nos pondremos en contacto contigo por WhatsApp para coordinar la entrega de tu pedido."
+                      : "Tu orden ya quedó reservada una sola vez. Usa el enlace de abajo si necesitas volver a abrir el detalle en WhatsApp."}
                   </p>
 
                   <div
@@ -2191,27 +2288,6 @@ export default function Store() {
                       gap: 10,
                     }}
                   >
-                    {orderSummary.method === "PayPal" && (
-                      <a
-                        href={orderSummary.paypalUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="lb-btn-paypal"
-                        style={{
-                          textDecoration: "none",
-                          display: "flex",
-                          justifyContent: "center",
-                          alignItems: "center",
-                        }}
-                      >
-                        <PayPalLogoIcon size={15} />
-                        <span>
-                          1. IR A PAGAR CON PAYPAL ($
-                          {(orderSummary.total ?? orderSummary.subtotal).toFixed(2)})
-                        </span>
-                      </a>
-                    )}
-
                     <a
                       href={orderSummary.waUrl}
                       target="_blank"
@@ -2222,12 +2298,13 @@ export default function Store() {
                         display: "flex",
                         justifyContent: "center",
                         alignItems: "center",
+                        gap: 8,
                       }}
                     >
                       <WhatsAppLogoIcon size={16} />
                       <span>
-                        {orderSummary.method === "PayPal"
-                          ? "2. ENVIAR ORDEN A WHATSAPP LaBody"
+                        {orderSummary.method === "PayPhone"
+                          ? "COORDINAR POR WHATSAPP"
                           : "ABRIR PEDIDO EN WHATSAPP"}
                       </span>
                     </a>
@@ -2243,7 +2320,7 @@ export default function Store() {
                         textAlign: "center",
                       }}
                     >
-                      ✉ ENVIAR COPIA AL CORREO (CLIENTE Y LaBody)
+                      ✉ ENVIAR COPIA AL CORREO
                     </a>
                   </div>
                 </div>
@@ -2352,7 +2429,7 @@ export default function Store() {
                         marginBottom: 4,
                       }}
                     >
-                      Datos para tu envío
+                      Datos para tu entrega
                     </div>
                     <input
                       className="lb-input"
@@ -2375,80 +2452,67 @@ export default function Store() {
                     <input
                       className="lb-input"
                       type="email"
-                      placeholder="Tu correo electrónico (para confirmación)"
+                      placeholder="Tu correo electrónico (para comprobante)"
                       value={customerEmail}
                       onChange={(e) => {
                         setCustomerEmail(e.target.value);
                         if (feedbackMsg) setFeedbackMsg("");
                       }}
                     />
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      <input
-                        className="lb-input"
-                        placeholder="Ciudad * (ej. Guayaquil, Samborondón, Quito...)"
-                        value={customerCity}
-                        onChange={(e) => {
-                          setCustomerCity(e.target.value);
-                          if (feedbackMsg) setFeedbackMsg("");
-                        }}
-                      />
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: 5,
-                        }}
-                      >
-                        {[
-                          { label: "Guayaquil · $2", val: "Guayaquil" },
-                          { label: "Samborondón · $2", val: "Samborondón" },
-                          { label: "Daule · $2", val: "Daule" },
-                          { label: "Otra ciudad / Prov. · $5", val: "Quito" },
-                          { label: "Retiro por el cliente · $0", val: "Retiro por el cliente (acordar)" },
-                        ].map((opt) => {
-                          const isSelected =
-                            customerCity.trim().toLowerCase() ===
-                            opt.val.toLowerCase();
-                          return (
-                            <button
-                              key={opt.label}
-                              type="button"
-                              onClick={() => {
-                                setCustomerCity(opt.val);
-                                if (feedbackMsg) setFeedbackMsg("");
-                              }}
-                              style={{
-                                fontSize: 10.5,
-                                padding: "4px 8px",
-                                border: isSelected
-                                  ? "1px solid var(--brand-olive)"
-                                  : "1px solid var(--border-light)",
-                                background: isSelected
-                                  ? "var(--brand-olive)"
-                                  : "var(--bg-ivory)",
-                                color: isSelected
-                                  ? "#ffffff"
-                                  : "var(--ink-secondary)",
-                                cursor: "pointer",
-                                letterSpacing: "0.02em",
-                              }}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
 
-                    <input
+                    {/* Selector limpio y elegante de entrega */}
+                    <select
                       className="lb-input"
-                      placeholder="Dirección de entrega o referencia *"
-                      value={customerAddress}
+                      value={shippingMode}
                       onChange={(e) => {
-                        setCustomerAddress(e.target.value);
+                        const mode = e.target.value;
+                        setShippingMode(mode);
+                        if (mode === "pickup") {
+                          setCustomerCity("Retiro por el cliente");
+                        } else if (customerCity === "Retiro por el cliente") {
+                          setCustomerCity(mode === "local" ? "Guayaquil" : "");
+                        }
                         if (feedbackMsg) setFeedbackMsg("");
                       }}
-                    />
+                      style={{ cursor: "pointer" }}
+                    >
+                      <option value="local">
+                        Envío local (Gye / Sambo / Daule) — $2.00
+                      </option>
+                      <option value="national">
+                        Envío nacional (otras ciudades) — $5.00
+                      </option>
+                      <option value="pickup">
+                        Retiro por el cliente (coordinar) — $0.00
+                      </option>
+                    </select>
+
+                    {shippingMode !== "pickup" && (
+                      <>
+                        <input
+                          className="lb-input"
+                          placeholder={
+                            shippingMode === "local"
+                              ? "Ciudad * (Guayaquil, Samborondón o Daule)"
+                              : "Ciudad / Provincia *"
+                          }
+                          value={customerCity}
+                          onChange={(e) => {
+                            setCustomerCity(e.target.value);
+                            if (feedbackMsg) setFeedbackMsg("");
+                          }}
+                        />
+                        <input
+                          className="lb-input"
+                          placeholder="Dirección de entrega o referencia *"
+                          value={customerAddress}
+                          onChange={(e) => {
+                            setCustomerAddress(e.target.value);
+                            if (feedbackMsg) setFeedbackMsg("");
+                          }}
+                        />
+                      </>
+                    )}
                   </div>
 
                   {isFirstPurchaseEligible ? (
@@ -2543,22 +2607,11 @@ export default function Store() {
                     }}
                   >
                     <span>
-                      Envío{" "}
-                      {shippingInfo.hasCity
-                        ? `(${
-                            shippingInfo.isPickup
-                              ? "Retiro por el cliente"
-                              : shippingInfo.isLocal
-                              ? "Gye / Sambo / Daule"
-                              : "Nacional"
-                          })`
-                        : ""}
+                      {shippingInfo.isPickup
+                        ? "Retiro por el cliente"
+                        : `Envío (${shippingInfo.isLocal ? "Local" : "Nacional"})`}
                     </span>
-                    <span>
-                      {shippingInfo.hasCity
-                        ? `$${shippingInfo.cost.toFixed(2)}`
-                        : "Selecciona ciudad"}
-                    </span>
+                    <span>${shippingInfo.cost.toFixed(2)}</span>
                   </div>
                   <div
                     className="lb-subtotal-row"
@@ -2594,19 +2647,22 @@ export default function Store() {
                 <button
                   className="lb-btn-paypal"
                   disabled={submitting}
-                  onClick={() => processCheckout("PayPal")}
+                  onClick={() => processCheckout("PayPhone")}
                   style={{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 8,
+                    background: "#FF6B00",
+                    borderColor: "#FF6B00",
+                    color: "#FFFFFF",
                   }}
                 >
-                  <PayPalLogoIcon size={17} />
+                  <PayPhoneLogoIcon size={18} />
                   <span>
                     {submitting
                       ? "Procesando..."
-                      : `Pagar con PayPal ($${grandTotal.toFixed(2)})`}
+                      : `Pagar con PayPhone ($${grandTotal.toFixed(2)})`}
                   </span>
                 </button>
               </div>
