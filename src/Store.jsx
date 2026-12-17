@@ -591,6 +591,33 @@ export default function Store() {
     };
   }, []);
 
+  // Confirma automáticamente el pago cuando PayPhone redirige de vuelta
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    const clientTxId = params.get("clientTransactionId");
+    if (!id || !clientTxId) return;
+
+    // Limpia la URL para que no se vuelva a ejecutar al recargar
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    setToastMsg("⏳ Confirmando tu pago con PayPhone...");
+    supabase.functions
+      .invoke("payphone-confirm", {
+        body: { id: Number(id), clientTxId },
+      })
+      .then(({ data, error }) => {
+        if (!error && data?.transactionStatus === "Approved") {
+          setToastMsg(`✅ ¡Pago aprobado! Ref: ${clientTxId}`);
+        } else {
+          setToastMsg("No se pudo confirmar el pago. Escríbenos por WhatsApp.");
+        }
+      })
+      .catch(() => {
+        setToastMsg("Error confirmando el pago. Escríbenos por WhatsApp.");
+      });
+  }, []);
+
   useEffect(() => {
     if (rows.length === 0 || bag.length === 0) return;
 
