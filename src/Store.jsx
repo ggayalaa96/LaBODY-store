@@ -684,7 +684,7 @@ export default function Store() {
     };
   }, []);
 
-  // Detecta el regreso de PayPhone y CONFIRMA el cobro para evitar el reverso a los 5 min
+  // Detecta el regreso de PayPhone y CONFIRMA el cobro antes de crear el pedido, descontar stock y mandar alerta
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
@@ -695,24 +695,114 @@ export default function Store() {
       .invoke("payphone-confirm", {
         body: { id: Number(id), clientTxId: clientTransactionId },
       })
-      .then(({ error }) => {
+      .then(async ({ error }) => {
         if (error) {
           console.error("Error confirmando PayPhone:", error);
           alert(
-            "Estamos verificando tu pago. Escríbenos por WhatsApp con tu ref: " +
+            "No se pudo confirmar tu pago. Si se realizó el débito, escríbenos por WhatsApp con tu ref: " +
               clientTransactionId
           );
+          window.history.replaceState({}, document.title, window.location.pathname);
+          return;
         }
+
+        // Recuperamos los datos guardados temporalmente antes de ir a PayPhone
+        const storageKey = `lb_pending_${clientTransactionId}`;
+        const rawPending = localStorage.getItem(storageKey);
+        let pending = null;
+        try {
+          pending = rawPending ? JSON.parse(rawPending) : null;
+        } catch {
+          pending = null;
+        }
+
+        let finalOrderTag = ` #${clientTransactionId}`;
+
+        if (pending) {
+          // 1. AHORA SÍ registramos el pedido en Supabase y descontamos el stock
+          try {
+            const { data: orderData, error: orderErr } = await supabase.rpc(
+              "create_web_order",
+              {
+                p_customer_name: pending.customerName,
+                p_customer_phone: pending.customerPhone,
+                p_customer_city: pending.cityLabel,
+                p_delivery_address: pending.customerEmail
+                  ? `Correo: ${pending.customerEmail} | ${pending.deliveryNote}`
+                  : pending.deliveryNote,
+                p_payment_method: "PayPhone",
+                p_items: pending.itemsPayload,
+              }
+            );
+            if (!orderErr && orderData?.order_number) {
+              finalOrderTag = ` #${orderData.order_number}`;
+            }
+          } catch (err) {
+            console.warn("Error registrando pedido pagado:", err);
+          }
+
+          // 2. Enviamos el correo
+          try {
+            supabase.functions
+              .invoke("send-order-email", {
+                body: {
+                  orderTag: finalOrderTag,
+                  method: "PayPhone",
+                  subtotal: pending.currentSubtotal,
+                  discount: pending.currentDiscount,
+                  shipping: pending.currentShipping,
+                  total: pending.currentGrandTotal,
+                  customer: {
+                    name: pending.customerName,
+                    phone: pending.customerPhone,
+                    email: pending.customerEmail,
+                    city: pending.cityLabel,
+                    address: pending.addressText,
+                  },
+                  items: pending.currentItems,
+                },
+              })
+              .catch(() => {});
+          } catch {
+            // ignorar
+          }
+
+          // 3. AHORA SÍ mandamos la notificación push a labody-ec
+          try {
+            supabase.functions
+              .invoke("send-push", {
+                body: {
+                  title: `💰 Pedido PAGADO LaBody${finalOrderTag}`,
+                  body: `${pending.customerName} · $${pending.currentGrandTotal.toFixed(2)} (PayPhone)`,
+                  url: "/",
+                },
+              })
+              .catch(() => {});
+          } catch {
+            // ignorar
+          }
+
+          localStorage.removeItem(storageKey);
+          setBag([]);
+          setIsFirstPurchaseEligible(false);
+          try {
+            localStorage.removeItem(STORAGE_BAG_KEY);
+          } catch {
+            // ignorar
+          }
+          fetchRealInventory(true);
+        }
+
         setOrderSummary({
-          orderTag: ` #${clientTransactionId}`,
+          orderTag: finalOrderTag,
           method: "PayPhone",
-          isConfirmedReturn: !error,
-          subtotal: 0,
-          discount: 0,
-          shipping: 0,
-          total: 0,
+          isConfirmedReturn: true,
+          subtotal: pending?.currentSubtotal || 0,
+          discount: pending?.currentDiscount || 0,
+          shipping: pending?.currentShipping || 0,
+          total: pending?.currentGrandTotal || 0,
           waUrl: `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-            `Hola *LaBody.EC*, ya completé mi pago por PayPhone (Ref: ${clientTransactionId}). Quedo atenta para coordinar la entrega.`
+            `Hola *LaBody.EC*, ya completé mi pago por PayPhone (Pedido${finalOrderTag}). Quedo atenta para coordinar la entrega.`
           )}`,
           mailUrl: `mailto:${LABODY_EMAIL}`,
         });
@@ -1213,6 +1303,106 @@ export default function Store() {
       shippingMode === "pickup" ? "Retiro personal (acordar)" : customerAddress.trim();
     const deliveryNote = `Envío: $${currentShipping.toFixed(2)}${discountNote} | ${addressText} | Ref: ${referenceCode}`;
 
+    // Flujo PayPhone: NO se crea pedido ni se descuenta stock hasta que PayPhone confirme el pago
+    if (method === "PayPhone") {
+      try {
+        localStorage.setItem(
+          `lb_pending_${referenceCode}`,
+          JSON.stringify({
+            customerName: customerName.trim(),
+            customerPhone: customerPhone.trim(),
+            cityLabel,
+            customerEmail: customerEmail.trim(),
+            addressText,
+            currentItems,
+            currentSubtotal,
+            currentDiscount,
+            currentShipping,
+            currentGrandTotal,
+            itemsPayload,
+            deliveryNote,
+          })
+        );
+
+        const { data: ppData, error: ppError } = await supabase.functions.invoke(
+          "payphone-create",
+          {
+            body: {
+              amount: Math.round(currentGrandTotal * 100),
+              reference: referenceCode,
+              email: customerEmail.trim(),
+              phone: customerPhone.trim(),
+              returnUrl: window.location.origin + window.location.pathname,
+            },
+          }
+        );
+
+        const redirectUrl =
+          ppData?.payWithCard || ppData?.payWithPayPhone || ppData?.url;
+
+        if (ppError) {
+          setSubmitting(false);
+          checkoutLockRef.current = false;
+          alert(
+            "Error de PayPhone: " +
+              (ppError.message || JSON.stringify(ppError))
+          );
+          return;
+        }
+
+        if (!redirectUrl) {
+          setSubmitting(false);
+          checkoutLockRef.current = false;
+          alert("Respuesta sin enlace de PayPhone: " + JSON.stringify(ppData));
+          return;
+        }
+
+        const waUrl = buildWhatsAppOrderUrl(
+          ` #${referenceCode}`,
+          currentItems,
+          currentSubtotal,
+          currentDiscount,
+          currentShipping,
+          currentGrandTotal,
+          method,
+          cityLabel
+        );
+        const mailUrl = buildEmailOrderUrl(
+          ` #${referenceCode}`,
+          currentItems,
+          currentSubtotal,
+          currentDiscount,
+          currentShipping,
+          currentGrandTotal,
+          method,
+          cityLabel
+        );
+
+        setSubmitting(false);
+        checkoutLockRef.current = false;
+        setOrderSummary({
+          orderTag: ` #${referenceCode}`,
+          method: "PayPhone",
+          subtotal: currentSubtotal,
+          discount: currentDiscount,
+          shipping: currentShipping,
+          total: currentGrandTotal,
+          payphoneUrl: redirectUrl,
+          waUrl,
+          mailUrl,
+        });
+
+        window.location.href = redirectUrl;
+        return;
+      } catch (err) {
+        setSubmitting(false);
+        checkoutLockRef.current = false;
+        alert("No se pudo conectar con PayPhone: " + err.message);
+        return;
+      }
+    }
+
+    // Flujo WhatsApp: registra pedido, descuenta stock y manda alerta push de una vez
     let orderTag = ` #${referenceCode}`;
     try {
       const { data, error } = await supabase.rpc("create_web_order", {
@@ -1258,7 +1448,6 @@ export default function Store() {
       // ignorar si aún no existe Edge Function
     }
 
-    // Notificación push instantánea a la app de inventario (labody-ec)
     try {
       supabase.functions
         .invoke("send-push", {
@@ -1293,67 +1482,6 @@ export default function Store() {
       method,
       cityLabel
     );
-
-    if (method === "PayPhone") {
-      try {
-        const { data: ppData, error: ppError } = await supabase.functions.invoke(
-          "payphone-create",
-          {
-            body: {
-              amount: Math.round(currentGrandTotal * 100),
-              reference: referenceCode,
-              email: customerEmail.trim(),
-              phone: customerPhone.trim(),
-              returnUrl: window.location.origin + window.location.pathname,
-            },
-          }
-        );
-
-        const redirectUrl =
-          ppData?.payWithCard || ppData?.payWithPayPhone || ppData?.url;
-
-        if (ppError) {
-          setSubmitting(false);
-          checkoutLockRef.current = false;
-          alert(
-            "Error de PayPhone: " +
-              (ppError.message || JSON.stringify(ppError))
-          );
-          return;
-        }
-
-        if (!redirectUrl) {
-          setSubmitting(false);
-          checkoutLockRef.current = false;
-          alert("Respuesta sin enlace de PayPhone: " + JSON.stringify(ppData));
-          return;
-        }
-
-        // Guardamos el resumen con el enlace DIRECTO de PayPhone por si iOS bloquea el redirect
-        setSubmitting(false);
-        checkoutLockRef.current = false;
-        setOrderSummary({
-          orderTag,
-          method: "PayPhone",
-          subtotal: currentSubtotal,
-          discount: currentDiscount,
-          shipping: currentShipping,
-          total: currentGrandTotal,
-          payphoneUrl: redirectUrl,
-          waUrl,
-          mailUrl,
-        });
-
-        // Intentamos redirigir directo
-        window.location.href = redirectUrl;
-        return;
-      } catch (err) {
-        setSubmitting(false);
-        checkoutLockRef.current = false;
-        alert("No se pudo conectar con PayPhone: " + err.message);
-        return;
-      }
-    }
 
     setBag([]);
     setIsFirstPurchaseEligible(false);
