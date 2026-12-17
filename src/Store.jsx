@@ -35,7 +35,7 @@ function WhatsAppLogoIcon({ size = 18 }) {
   );
 }
 
-function PayPhoneLogoIcon({ size = 18 }) {
+function PayPhoneLogoIcon({ size = 20 }) {
   return (
     <svg
       width={size}
@@ -44,10 +44,10 @@ function PayPhoneLogoIcon({ size = 18 }) {
       aria-hidden="true"
       style={{ flexShrink: 0, display: "inline-block", verticalAlign: "middle" }}
     >
-      <rect width="24" height="24" rx="5" fill="#FF6B00" />
+      <circle cx="12" cy="12" r="11" fill="#FFFFFF" />
       <path
-        d="M7.5 17.5V6.8h4.8c2.4 0 4 1.3 4 3.4 0 2.2-1.6 3.5-4.1 3.5H10v3.8H7.5zm2.5-5.9h2c1.1 0 1.8-.5 1.8-1.4 0-.9-.7-1.4-1.8-1.4h-2v2.8z"
-        fill="#FFFFFF"
+        d="M8 17.5V6.5h4.8c2.3 0 3.8 1.3 3.8 3.3 0 2.1-1.5 3.4-3.9 3.4h-2.1v4.3H8zm2.6-6.5h1.9c1 0 1.6-.4 1.6-1.2 0-.8-.6-1.2-1.6-1.2h-1.9V11z"
+        fill="#FF6B00"
       />
     </svg>
   );
@@ -2348,6 +2348,8 @@ export default function Store() {
                     {orderSummary.payphoneUrl && (
                       <a
                         href={orderSummary.payphoneUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="lb-btn-paypal"
                         style={{
                           textDecoration: "none",
@@ -2360,7 +2362,7 @@ export default function Store() {
                           color: "#FFFFFF",
                         }}
                       >
-                        <PayPhoneLogoIcon size={16} />
+                        <PayPhoneLogoIcon size={20} />
                         <span>IR A PAGAR EN PAYPHONE</span>
                       </a>
                     )}
@@ -2817,7 +2819,7 @@ export default function Store() {
                     color: "#FFFFFF",
                   }}
                 >
-                  <PayPhoneLogoIcon size={18} />
+                  <PayPhoneLogoIcon size={20} />
                   <span>
                     {submitting
                       ? "Procesando..."
