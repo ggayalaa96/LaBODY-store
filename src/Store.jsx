@@ -8,6 +8,7 @@ const INSTAGRAM_URL = "https://www.instagram.com/labody.ec/";
 
 const STORAGE_BAG_KEY = "labody_cart_v1";
 const STORAGE_CUSTOMER_KEY = "labody_customer_v1";
+const FREE_SHIPPING_THRESHOLD = 40;
 
 const SIZE_CHART = [
   { size: "XS", chest: "74 – 81", waist: "56 – 62", hip: "80 – 87" },
@@ -63,35 +64,41 @@ const LOCAL_SHIPPING_CITIES = [
   "la aurora",
 ];
 
-function calculateShippingInfo(rawCity = "", mode = "") {
+function calculateShippingInfo(rawCity = "", mode = "", orderSubtotal = 0) {
   if (mode === "pickup") {
     return {
       cost: 0,
       hasCity: true,
       isLocal: true,
       isPickup: true,
+      isFreeByThreshold: false,
       label: "Retiro personal (sin costo)",
       shortTag: "Retiro ($0.00)",
     };
   }
+
+  const isFree = Number(orderSubtotal) >= FREE_SHIPPING_THRESHOLD;
+
   if (mode === "local") {
     return {
-      cost: 2,
+      cost: isFree ? 0 : 3,
       hasCity: true,
       isLocal: true,
       isPickup: false,
+      isFreeByThreshold: isFree,
       label: "Envío local (Guayaquil, Samborondón y Daule)",
-      shortTag: "Local ($2.00)",
+      shortTag: isFree ? "Gratis" : "Local ($3.00)",
     };
   }
   if (mode === "national") {
     return {
-      cost: 5,
+      cost: isFree ? 0 : 5,
       hasCity: true,
       isLocal: false,
       isPickup: false,
+      isFreeByThreshold: isFree,
       label: "Envío nacional a otras ciudades y provincias",
-      shortTag: "Nacional ($5.00)",
+      shortTag: isFree ? "Gratis" : "Nacional ($5.00)",
     };
   }
 
@@ -107,6 +114,7 @@ function calculateShippingInfo(rawCity = "", mode = "") {
       hasCity: false,
       isLocal: false,
       isPickup: false,
+      isFreeByThreshold: false,
       label: "Selecciona el tipo de entrega",
       shortTag: "Por elegir",
     };
@@ -123,6 +131,7 @@ function calculateShippingInfo(rawCity = "", mode = "") {
       hasCity: true,
       isLocal: true,
       isPickup: true,
+      isFreeByThreshold: false,
       label: "Retiro personal (sin costo)",
       shortTag: "Retiro ($0.00)",
     };
@@ -138,22 +147,24 @@ function calculateShippingInfo(rawCity = "", mode = "") {
 
   if (isLocal) {
     return {
-      cost: 2,
+      cost: isFree ? 0 : 3,
       hasCity: true,
       isLocal: true,
       isPickup: false,
+      isFreeByThreshold: isFree,
       label: "Envío local (Guayaquil, Samborondón y Daule)",
-      shortTag: "Local ($2.00)",
+      shortTag: isFree ? "Gratis" : "Local ($3.00)",
     };
   }
 
   return {
-    cost: 5,
+    cost: isFree ? 0 : 5,
     hasCity: true,
     isLocal: false,
     isPickup: false,
+    isFreeByThreshold: isFree,
     label: "Envío nacional a otras ciudades y provincias",
-    shortTag: "Nacional ($5.00)",
+    shortTag: isFree ? "Gratis" : "Nacional ($5.00)",
   };
 }
 
@@ -1147,7 +1158,12 @@ export default function Store() {
     ? Number((subtotal * 0.1).toFixed(2))
     : 0;
   const discountedSubtotal = Math.max(0, subtotal - firstPurchaseDiscount);
-  const shippingInfo = calculateShippingInfo(customerCity, shippingMode);
+  const isFreeShippingUnlocked = discountedSubtotal >= FREE_SHIPPING_THRESHOLD;
+  const shippingInfo = calculateShippingInfo(
+    customerCity,
+    shippingMode,
+    discountedSubtotal
+  );
   const grandTotal = discountedSubtotal + shippingInfo.cost;
 
   function buildWhatsAppOrderUrl(
@@ -1167,6 +1183,11 @@ export default function Store() {
         ).toFixed(2)}`
     );
 
+    const shippingLine =
+      shippingCost === 0 && cityLabel !== "Retiro personal"
+        ? `*Entrega (${cityLabel}):* Gratis (compra mayor a $${FREE_SHIPPING_THRESHOLD})`
+        : `*Entrega (${cityLabel}):* $${shippingCost.toFixed(2)}`;
+
     const msg = [
       `Hola *LaBody.EC*, quiero confirmar mi pedido${orderTag}:`,
       ``,
@@ -1176,7 +1197,7 @@ export default function Store() {
       discountAmount > 0
         ? `*Descuento primera compra (10%):* -$${discountAmount.toFixed(2)}`
         : "",
-      `*Entrega (${cityLabel}):* $${shippingCost.toFixed(2)}`,
+      shippingLine,
       `*Total a pagar:* $${totalAmount.toFixed(2)}`,
       `*Método de pago:* ${methodLabel}`,
       `*Nombre:* ${customerName.trim()}`,
@@ -1209,6 +1230,11 @@ export default function Store() {
         ).toFixed(2)}`
     );
 
+    const shippingLine =
+      shippingCost === 0 && cityLabel !== "Retiro personal"
+        ? `Entrega (${cityLabel}): Gratis (compra mayor a $${FREE_SHIPPING_THRESHOLD})`
+        : `Entrega (${cityLabel}): $${shippingCost.toFixed(2)}`;
+
     const subject = `Pedido LaBody.EC${orderTag} - ${customerName.trim()}`;
     const body = [
       `Resumen de pedido LaBody.EC${orderTag}`,
@@ -1219,7 +1245,7 @@ export default function Store() {
       discountAmount > 0
         ? `Descuento primera compra (10%): -$${discountAmount.toFixed(2)}`
         : "",
-      `Entrega (${cityLabel}): $${shippingCost.toFixed(2)}`,
+      shippingLine,
       `Total a pagar: $${totalAmount.toFixed(2)}`,
       `Método de pago: ${methodLabel}`,
       `Cliente: ${customerName.trim()}`,
@@ -1628,13 +1654,11 @@ export default function Store() {
       >
         {holidayActive ? (
           <>
-            <strong>10% OFF en tu primera compra</strong> · Envíos a todo el
-            Ecuador ✨
+            <strong>Envío gratis desde $40</strong> · 10% OFF en tu primera compra · Aceptamos tarjeta de crédito y débito ✨
           </>
         ) : (
           <>
-            <strong>10% OFF en tu primera compra</strong> · Envíos a todo el
-            Ecuador
+            <strong>Envío gratis desde $40</strong> · 10% OFF en tu primera compra · Aceptamos tarjeta de crédito y débito
           </>
         )}
       </div>
@@ -1868,7 +1892,7 @@ export default function Store() {
                   color: "var(--ink-secondary)",
                 }}
               >
-                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% de descuento</strong> automático en tu primera compra
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>Envío gratis desde $40</strong> · Aceptamos tarjeta de crédito y débito
               </div>
             </div>
           </div>
@@ -2356,7 +2380,7 @@ export default function Store() {
                   letterSpacing: "0.02em",
                 }}
               >
-                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% OFF en tu primera compra</strong> · Se aplica automáticamente en el carrito
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>Envío gratis desde $40</strong> · Aceptamos tarjeta de crédito y débito
               </div>
 
               <div className="lb-modal-cta-stack">
@@ -2690,13 +2714,13 @@ export default function Store() {
                             id: "local",
                             title: "Envío local",
                             desc: "Guayaquil, Samborondón o Daule",
-                            price: "$2.00",
+                            price: isFreeShippingUnlocked ? "Gratis" : "$3.00",
                           },
                           {
                             id: "national",
                             title: "Envío nacional",
                             desc: "Otras ciudades y provincias",
-                            price: "$5.00",
+                            price: isFreeShippingUnlocked ? "Gratis" : "$5.00",
                           },
                           {
                             id: "pickup",
@@ -2760,7 +2784,7 @@ export default function Store() {
                                 style={{
                                   fontSize: 12,
                                   fontWeight: 600,
-                                  color: opt.id === "pickup" ? "#234d2c" : "#1c2b21",
+                                  color: opt.price === "Gratis" ? "#234d2c" : "#1c2b21",
                                   whiteSpace: "nowrap",
                                   marginLeft: 8,
                                 }}
@@ -2889,7 +2913,18 @@ export default function Store() {
                       display: "flex",
                       justifyContent: "space-between",
                       fontSize: 12,
-                      color: "var(--ink-secondary)",
+                      color:
+                        shippingMode &&
+                        !shippingInfo.isPickup &&
+                        shippingInfo.isFreeByThreshold
+                          ? "#234d2c"
+                          : "var(--ink-secondary)",
+                      fontWeight:
+                        shippingMode &&
+                        !shippingInfo.isPickup &&
+                        shippingInfo.isFreeByThreshold
+                          ? 600
+                          : 400,
                     }}
                   >
                     <span>
@@ -2902,6 +2937,8 @@ export default function Store() {
                     <span>
                       {!shippingMode
                         ? "Por elegir"
+                        : shippingInfo.cost === 0 && !shippingInfo.isPickup
+                        ? "Gratis"
                         : `$${shippingInfo.cost.toFixed(2)}`}
                     </span>
                   </div>
@@ -3067,6 +3104,16 @@ export default function Store() {
             Especial Navidad &amp; Fin de Año ✨
           </div>
         )}
+        <div
+          style={{
+            fontSize: "11px",
+            letterSpacing: "0.06em",
+            color: "var(--ink-secondary)",
+            marginTop: "8px",
+          }}
+        >
+          Envío gratis desde $40 · Aceptamos tarjeta de crédito y débito
+        </div>
         <div
           style={{
             display: "flex",
