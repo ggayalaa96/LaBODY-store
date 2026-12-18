@@ -1654,11 +1654,11 @@ export default function Store() {
       >
         {holidayActive ? (
           <>
-            <strong>Envío gratis desde $40</strong> · 10% OFF en tu primera compra · Aceptamos tarjeta de crédito y débito ✨
+            <strong>10% OFF en tu primera compra</strong> · Envíos a todo el Ecuador ✨
           </>
         ) : (
           <>
-            <strong>Envío gratis desde $40</strong> · 10% OFF en tu primera compra · Aceptamos tarjeta de crédito y débito
+            <strong>10% OFF en tu primera compra</strong> · Envíos a todo el Ecuador
           </>
         )}
       </div>
@@ -1892,7 +1892,7 @@ export default function Store() {
                   color: "var(--ink-secondary)",
                 }}
               >
-                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>Envío gratis desde $40</strong> · Aceptamos tarjeta de crédito y débito
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% de descuento</strong> automático en tu primera compra
               </div>
             </div>
           </div>
@@ -1923,6 +1923,24 @@ export default function Store() {
               ? "Elige tu talla y color favorito para regalar o estrenar en estas fiestas"
               : "Elige tu talla y color favorito"}
           </p>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "6px 20px",
+            marginBottom: "18px",
+            fontSize: "11px",
+            letterSpacing: "0.05em",
+            color: "var(--ink-secondary)",
+          }}
+        >
+          <span>Envío gratis desde <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>$40</strong></span>
+          <span style={{ opacity: 0.45 }}>|</span>
+          <span>Aceptamos tarjeta de crédito y débito</span>
         </div>
 
         <div className="lb-size-filter-bar">
@@ -2380,7 +2398,7 @@ export default function Store() {
                   letterSpacing: "0.02em",
                 }}
               >
-                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>Envío gratis desde $40</strong> · Aceptamos tarjeta de crédito y débito
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% OFF en tu primera compra</strong> · Se aplica automáticamente en el carrito
               </div>
 
               <div className="lb-modal-cta-stack">
@@ -3104,16 +3122,6 @@ export default function Store() {
             Especial Navidad &amp; Fin de Año ✨
           </div>
         )}
-        <div
-          style={{
-            fontSize: "11px",
-            letterSpacing: "0.06em",
-            color: "var(--ink-secondary)",
-            marginTop: "8px",
-          }}
-        >
-          Envío gratis desde $40 · Aceptamos tarjeta de crédito y débito
-        </div>
         <div
           style={{
             display: "flex",
