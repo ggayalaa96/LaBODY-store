@@ -1884,16 +1884,6 @@ export default function Store() {
               >
                 {holidayActive ? "🎁 Ver Regalos & Modelos" : "Explorar Modelos"}
               </button>
-              <div
-                style={{
-                  marginTop: 10,
-                  fontSize: 11.5,
-                  letterSpacing: "0.04em",
-                  color: "var(--ink-secondary)",
-                }}
-              >
-                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% de descuento</strong> automático en tu primera compra
-              </div>
             </div>
           </div>
 
@@ -1923,24 +1913,6 @@ export default function Store() {
               ? "Elige tu talla y color favorito para regalar o estrenar en estas fiestas"
               : "Elige tu talla y color favorito"}
           </p>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "6px 20px",
-            marginBottom: "18px",
-            fontSize: "11px",
-            letterSpacing: "0.05em",
-            color: "var(--ink-secondary)",
-          }}
-        >
-          <span>Envío gratis desde <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>$40</strong></span>
-          <span style={{ opacity: 0.45 }}>|</span>
-          <span>Aceptamos tarjeta de crédito y débito</span>
         </div>
 
         <div className="lb-size-filter-bar">
@@ -2880,12 +2852,14 @@ export default function Store() {
                     style={{
                       marginTop: 6,
                       fontSize: 10.5,
-                      color: "var(--ink-muted)",
+                      color: isFreeShippingUnlocked ? "#234d2c" : "var(--ink-muted)",
                       lineHeight: 1.45,
                       paddingLeft: 2,
                     }}
                   >
-                    ✓ Reserva inmediata de tu prenda al confirmar el pedido
+                    {isFreeShippingUnlocked
+                      ? "✓ Envío gratis activado en este pedido"
+                      : `✓ Envío gratis desde $${FREE_SHIPPING_THRESHOLD} · Reserva inmediata`}
                   </div>
                 </>
               )}
@@ -3108,6 +3082,16 @@ export default function Store() {
         }
       >
         <div className="lb-footer-brand">LaBody</div>
+        <div
+          style={{
+            fontSize: "11px",
+            letterSpacing: "0.05em",
+            color: "var(--ink-secondary)",
+            marginTop: "8px",
+          }}
+        >
+          Envío gratis desde <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>$40</strong> · Aceptamos tarjeta de crédito y débito
+        </div>
         {holidayActive && (
           <div
             style={{
