@@ -2198,6 +2198,15 @@ export default function Store() {
                   targetHex={resolveColorHex(modalColor)}
                   alt={`${selectedProduct.displayName} ${modalColor}`}
                   className="lb-photo-fade"
+                  style={
+                    activeSlide.key === "detail"
+                      ? {
+                          objectFit: "contain",
+                          backgroundColor: "#f3f4f6",
+                          padding: "10px",
+                        }
+                      : undefined
+                  }
                 />
               ) : (
                 <div className="lb-garment-stage">
