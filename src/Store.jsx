@@ -2201,9 +2201,12 @@ export default function Store() {
                   style={
                     activeSlide.key === "detail"
                       ? {
-                          objectFit: "contain",
-                          backgroundColor: "#f3f4f6",
-                          padding: "10px",
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          objectPosition: "center center",
+                          backgroundColor: "#e8eaed",
+                          padding: 0,
                         }
                       : undefined
                   }
