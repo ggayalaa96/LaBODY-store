@@ -2973,7 +2973,7 @@ export default function Store() {
                     >
                       {checkingFirstPurchase
                         ? "Verificando beneficio de primera compra..."
-                        : "✨ Primera compra: 10% OFF automático al ingresar tu WhatsApp."}
+                        : "✨ Primera compra: 10% OFF."}
                     </div>
                   )}
 
