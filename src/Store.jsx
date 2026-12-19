@@ -2499,7 +2499,7 @@ export default function Store() {
                   letterSpacing: "0.02em",
                 }}
               >
-                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% OFF en tu primera compra</strong> · Se aplica automáticamente en el carrito
+                ✨ <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>10% OFF en tu primera compra</strong>
               </div>
 
               <div className="lb-modal-cta-stack">
