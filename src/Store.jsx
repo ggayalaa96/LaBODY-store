@@ -586,7 +586,8 @@ export default function Store() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalColor, setModalColor] = useState("");
   const [modalSize, setModalSize] = useState("");
-  const [modalAngle, setModalAngle] = useState("front");
+  const [modalPhotoIndex, setModalPhotoIndex] = useState(0);
+  const touchStartXRef = useRef(null);
   const [showSizeTable, setShowSizeTable] = useState(false);
 
   const [bagOpen, setBagOpen] = useState(false);
@@ -913,7 +914,7 @@ export default function Store() {
       } else {
         const fallback = await supabase
           .from("products")
-          .select("id, name, model, category, size, color, stock, price, image_url, image_url_back")
+          .select("id, name, model, category, size, color, stock, price, image_url, image_url_back, image_url_detail")
           .order("id", { ascending: false });
         setRows(fallback.data || []);
       }
@@ -935,6 +936,7 @@ export default function Store() {
       const price = Number(r.price) || 0;
       const photo = String(r.image_url || r.foto_url || "").trim();
       const photoBack = String(r.image_url_back || "").trim();
+      const photoDetail = String(r.image_url_detail || "").trim();
 
       if (!map.has(modelName)) {
         map.set(modelName, {
@@ -949,10 +951,12 @@ export default function Store() {
           sizesSet: new Set(),
           photosByColor: {},
           backPhotosByColor: {},
+          detailPhotosByColor: {},
           priceByColor: {},
           stockByColor: {},
           defaultPhoto: photo,
           defaultBackPhoto: photoBack,
+          defaultDetailPhoto: photoDetail,
         });
       }
 
@@ -977,6 +981,11 @@ export default function Store() {
         if (!group.defaultBackPhoto) group.defaultBackPhoto = photoBack;
       }
 
+      if (photoDetail) {
+        group.detailPhotosByColor[color] = photoDetail;
+        if (!group.defaultDetailPhoto) group.defaultDetailPhoto = photoDetail;
+      }
+
       group.variants.push({
         id: r.id,
         model: modelName,
@@ -987,6 +996,7 @@ export default function Store() {
         price: price || group.basePrice,
         photo,
         photoBack,
+        photoDetail,
       });
     });
 
@@ -1075,7 +1085,7 @@ export default function Store() {
     setSelectedProduct(product);
     setModalColor(preColor);
     setModalSize(preSize);
-    setModalAngle("front");
+    setModalPhotoIndex(0);
     setShowSizeTable(false);
   }
 
@@ -1566,7 +1576,40 @@ export default function Store() {
     ? selectedProduct.defaultBackPhoto || ""
     : "";
 
-  const hasBackAngle = Boolean(modalBackExact || modalBackBase);
+  const modalDetailExact = selectedProduct
+    ? selectedProduct.detailPhotosByColor[modalColor] || ""
+    : "";
+  const modalDetailBase = selectedProduct
+    ? selectedProduct.defaultDetailPhoto || ""
+    : "";
+
+  const modalGallerySlides = [];
+  if (modalFrontExact || modalFrontBase) {
+    modalGallerySlides.push({
+      key: "front",
+      exactPhoto: modalFrontExact,
+      basePhoto: modalFrontBase,
+    });
+  }
+  if (modalBackExact || modalBackBase) {
+    modalGallerySlides.push({
+      key: "back",
+      exactPhoto: modalBackExact,
+      basePhoto: modalBackBase,
+    });
+  }
+  if (modalDetailExact || modalDetailBase) {
+    modalGallerySlides.push({
+      key: "detail",
+      exactPhoto: modalDetailExact,
+      basePhoto: modalDetailBase,
+    });
+  }
+  const safePhotoIndex =
+    modalGallerySlides.length > 0
+      ? Math.min(modalPhotoIndex, modalGallerySlides.length - 1)
+      : 0;
+  const activeSlide = modalGallerySlides[safePhotoIndex] || null;
 
   return (
     <div>
@@ -2121,21 +2164,37 @@ export default function Store() {
 
             <div
               className="lb-modal-media"
-              style={{ position: "relative" }}
+              style={{ position: "relative", touchAction: "pan-y" }}
+              onTouchStart={(e) => {
+                if (modalGallerySlides.length <= 1) return;
+                touchStartXRef.current = e.touches[0].clientX;
+              }}
+              onTouchEnd={(e) => {
+                if (
+                  modalGallerySlides.length <= 1 ||
+                  touchStartXRef.current === null
+                ) {
+                  return;
+                }
+                const diff = e.changedTouches[0].clientX - touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (Math.abs(diff) < 35) return;
+                if (diff < 0) {
+                  setModalPhotoIndex((prev) =>
+                    prev + 1 >= modalGallerySlides.length ? 0 : prev + 1
+                  );
+                } else {
+                  setModalPhotoIndex((prev) =>
+                    prev - 1 < 0 ? modalGallerySlides.length - 1 : prev - 1
+                  );
+                }
+              }}
             >
-              {modalFrontExact || modalFrontBase ? (
+              {activeSlide ? (
                 <DynamicGarmentPhoto
-                  key={`modal-${selectedProduct.key}-${modalColor}-${modalAngle}`}
-                  exactPhoto={
-                    modalAngle === "back" && hasBackAngle
-                      ? modalBackExact
-                      : modalFrontExact
-                  }
-                  basePhoto={
-                    modalAngle === "back" && hasBackAngle
-                      ? modalBackBase
-                      : modalFrontBase
-                  }
+                  key={`modal-${selectedProduct.key}-${modalColor}-${activeSlide.key}`}
+                  exactPhoto={activeSlide.exactPhoto}
+                  basePhoto={activeSlide.basePhoto}
                   targetHex={resolveColorHex(modalColor)}
                   alt={`${selectedProduct.displayName} ${modalColor}`}
                   className="lb-photo-fade"
@@ -2164,48 +2223,108 @@ export default function Store() {
                 </div>
               )}
 
-              {hasBackAngle && (
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: 12,
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    display: "flex",
-                    gap: 8,
-                    background: "rgba(255, 255, 255, 0.92)",
-                    padding: "5px 8px",
-                    border: "1px solid var(--border-light)",
-                    zIndex: 4,
-                  }}
-                >
-                  {[
-                    ["front", "Frente"],
-                    ["back", "Espalda"],
-                  ].map(([angleKey, label]) => {
-                    const active = modalAngle === angleKey;
-                    return (
-                      <button
-                        key={angleKey}
-                        type="button"
-                        onClick={() => setModalAngle(angleKey)}
-                        style={{
-                          background: active ? "var(--brand-olive)" : "transparent",
-                          color: active ? "#ffffff" : "var(--ink-primary)",
-                          border: "none",
-                          padding: "4px 10px",
-                          fontSize: 10,
-                          letterSpacing: "0.12em",
-                          textTransform: "uppercase",
-                          cursor: "pointer",
-                          fontWeight: 500,
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
+              {modalGallerySlides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Foto anterior"
+                    onClick={() =>
+                      setModalPhotoIndex((prev) =>
+                        prev - 1 < 0 ? modalGallerySlides.length - 1 : prev - 1
+                      )
+                    }
+                    style={{
+                      position: "absolute",
+                      left: 10,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      border: "1px solid rgba(0,0,0,0.08)",
+                      background: "rgba(255,255,255,0.82)",
+                      color: "var(--ink-primary)",
+                      fontSize: 18,
+                      lineHeight: 1,
+                      display: "grid",
+                      placeItems: "center",
+                      cursor: "pointer",
+                      zIndex: 4,
+                      padding: 0,
+                    }}
+                  >
+                    ‹
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Siguiente foto"
+                    onClick={() =>
+                      setModalPhotoIndex((prev) =>
+                        prev + 1 >= modalGallerySlides.length ? 0 : prev + 1
+                      )
+                    }
+                    style={{
+                      position: "absolute",
+                      right: 10,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      border: "1px solid rgba(0,0,0,0.08)",
+                      background: "rgba(255,255,255,0.82)",
+                      color: "var(--ink-primary)",
+                      fontSize: 18,
+                      lineHeight: 1,
+                      display: "grid",
+                      placeItems: "center",
+                      cursor: "pointer",
+                      zIndex: 4,
+                      padding: 0,
+                    }}
+                  >
+                    ›
+                  </button>
+
+                  <div
+                    style={{
+                      position: "absolute",
+                      bottom: 12,
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 7,
+                      zIndex: 4,
+                    }}
+                  >
+                    {modalGallerySlides.map((slide, idx) => {
+                      const active = idx === safePhotoIndex;
+                      return (
+                        <button
+                          key={slide.key}
+                          type="button"
+                          aria-label={`Ver foto ${idx + 1}`}
+                          onClick={() => setModalPhotoIndex(idx)}
+                          style={{
+                            width: active ? 18 : 7,
+                            height: 7,
+                            borderRadius: 999,
+                            border: "none",
+                            background: active
+                              ? "var(--ink-primary)"
+                              : "rgba(255,255,255,0.75)",
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.25)",
+                            cursor: "pointer",
+                            padding: 0,
+                            transition: "all 0.2s ease",
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
 
@@ -2238,7 +2357,7 @@ export default function Store() {
                     }}
                     onClick={() => {
                       setModalColor(c);
-                      setModalAngle("front");
+                      setModalPhotoIndex(0);
                       const preferredSz =
                         selectedSizeFilter !== "TODAS" &&
                         selectedProduct.variants.some(
