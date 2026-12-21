@@ -1026,6 +1026,25 @@ export default function Store() {
       });
   }, [rows]);
 
+  const hasAnyActiveOffers = useMemo(() => {
+    return products.some((p) =>
+      p.variants.some(
+        (v) =>
+          v.stock > 0 &&
+          v.salePrice != null &&
+          v.salePrice > 0 &&
+          v.salePrice < v.price
+      )
+    );
+  }, [products]);
+
+  // Si ya no quedan ofertas activas y el usuario estaba en la pestaña OFERTAS, volver a COLECCIÓN
+  useEffect(() => {
+    if (!loading && activeNav === "OFERTAS" && !hasAnyActiveOffers) {
+      setActiveNav("COLECCIÓN");
+    }
+  }, [loading, activeNav, hasAnyActiveOffers]);
+
   function getMatchingColors(product) {
     const q = search.trim().toLowerCase();
     const colorMatchesSearch = q
@@ -1044,6 +1063,16 @@ export default function Store() {
       if (activeNav === "DISPONIBLES") {
         return (product.stockByColor[c] || 0) > 0;
       }
+      if (activeNav === "OFERTAS") {
+        return product.variants.some(
+          (v) =>
+            v.color === c &&
+            v.stock > 0 &&
+            v.salePrice != null &&
+            v.salePrice > 0 &&
+            v.salePrice < v.price
+        );
+      }
       return true;
     });
   }
@@ -1051,6 +1080,16 @@ export default function Store() {
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       if (activeNav === "DISPONIBLES" && p.totalStock <= 0) return false;
+      if (activeNav === "OFERTAS") {
+        const hasOfferInStock = p.variants.some(
+          (v) =>
+            v.stock > 0 &&
+            v.salePrice != null &&
+            v.salePrice > 0 &&
+            v.salePrice < v.price
+        );
+        if (!hasOfferInStock) return false;
+      }
       if (selectedSizeFilter !== "TODAS") {
         const hasSize = p.variants.some(
           (v) => v.size === selectedSizeFilter && v.stock > 0
@@ -1783,7 +1822,11 @@ export default function Store() {
       <header className="lb-header">
         <div className="lb-header-inner">
           <nav className="lb-nav-links">
-            {["COLECCIÓN", "DISPONIBLES"].map((tab) => (
+            {[
+              "COLECCIÓN",
+              "DISPONIBLES",
+              ...(hasAnyActiveOffers ? ["OFERTAS"] : []),
+            ].map((tab) => (
               <button
                 key={tab}
                 className={`lb-nav-btn ${activeNav === tab ? "active" : ""}`}
@@ -1998,6 +2041,21 @@ export default function Store() {
         </div>
 
         <div className="lb-size-filter-bar">
+          {hasAnyActiveOffers && (
+            <button
+              className={`lb-filter-pill ${activeNav === "OFERTAS" ? "active" : ""}`}
+              onClick={() => {
+                setActiveNav((prev) => (prev === "OFERTAS" ? "COLECCIÓN" : "OFERTAS"));
+              }}
+              style={
+                activeNav === "OFERTAS"
+                  ? { background: "#5e1f26", borderColor: "#5e1f26", color: "#fbf5ea" }
+                  : { borderColor: "#c8a9a9", color: "#7a232b" }
+              }
+            >
+              Ofertas
+            </button>
+          )}
           {["TODAS", "XS", "S", "M", "L", "XL"].map((sz) => (
             <button
               key={sz}
@@ -3238,11 +3296,19 @@ export default function Store() {
               </button>
             </div>
 
-            {["COLECCIÓN", "DISPONIBLES"].map((tab) => (
+            {[
+              "COLECCIÓN",
+              "DISPONIBLES",
+              ...(hasAnyActiveOffers ? ["OFERTAS"] : []),
+            ].map((tab) => (
               <button
                 key={tab}
                 className={`lb-nav-btn ${activeNav === tab ? "active" : ""}`}
-                style={{ textAlign: "left", fontSize: 12 }}
+                style={{
+                  textAlign: "left",
+                  fontSize: 12,
+                  ...(tab === "OFERTAS" ? { color: "#7a232b", fontWeight: 600 } : {}),
+                }}
                 onClick={() => {
                   setActiveNav(tab);
                   setMobileMenuOpen(false);
