@@ -914,7 +914,7 @@ export default function Store() {
       } else {
         const fallback = await supabase
           .from("products")
-          .select("id, name, model, category, size, color, stock, price, image_url, image_url_back, image_url_detail")
+          .select("id, name, model, category, size, color, stock, price, sale_price, stock_date, image_url, image_url_back, image_url_detail")
           .order("id", { ascending: false });
         setRows(fallback.data || []);
       }
@@ -934,6 +934,9 @@ export default function Store() {
       const size = String(r.size || r.talla || "M").trim().toUpperCase();
       const stock = Number(r.stock) || 0;
       const price = Number(r.price) || 0;
+      const rawSalePrice = r.sale_price != null ? Number(r.sale_price) : 0;
+      const hasSale = rawSalePrice > 0 && rawSalePrice < price;
+      const salePrice = hasSale ? rawSalePrice : null;
       const photo = String(r.image_url || r.foto_url || "").trim();
       const photoBack = String(r.image_url_back || "").trim();
       const photoDetail = String(r.image_url_detail || "").trim();
@@ -946,6 +949,7 @@ export default function Store() {
           displayName: `${garmentType.toUpperCase()} ${modelName}`,
           basePrice: price,
           totalStock: 0,
+          hasAnySale: false,
           variants: [],
           colorsSet: new Set(),
           sizesSet: new Set(),
@@ -953,6 +957,7 @@ export default function Store() {
           backPhotosByColor: {},
           detailPhotosByColor: {},
           priceByColor: {},
+          saleByColor: {},
           stockByColor: {},
           defaultPhoto: photo,
           defaultBackPhoto: photoBack,
@@ -969,6 +974,10 @@ export default function Store() {
       group.stockByColor[color] = (group.stockByColor[color] || 0) + stock;
       if (price > 0) {
         group.priceByColor[color] = price;
+      }
+      if (hasSale) {
+        group.hasAnySale = true;
+        group.saleByColor[color] = true;
       }
 
       if (photo) {
@@ -994,6 +1003,7 @@ export default function Store() {
         size,
         stock,
         price: price || group.basePrice,
+        salePrice,
         photo,
         photoBack,
         photoDetail,
@@ -1104,8 +1114,13 @@ export default function Store() {
     const itemKey = `${product.key}-${color}-${size}`;
     const exactPhoto = variant?.photo || product.photosByColor[color] || "";
     const basePhoto = product.defaultPhoto || "";
-    const itemPrice =
+    const regularPrice =
       variant?.price || product.priceByColor[color] || product.basePrice;
+    const isOnSale =
+      variant?.salePrice != null &&
+      variant.salePrice > 0 &&
+      variant.salePrice < regularPrice;
+    const itemPrice = isOnSale ? variant.salePrice : regularPrice;
 
     setFeedbackMsg("");
 
@@ -1136,6 +1151,8 @@ export default function Store() {
           exactPhoto,
           basePhoto,
           price: itemPrice,
+          originalPrice: regularPrice,
+          isOnSale,
           maxStock,
           qty: 1,
         },
@@ -1164,8 +1181,12 @@ export default function Store() {
 
   const totalBagCount = bag.reduce((acc, i) => acc + i.qty, 0);
   const subtotal = bag.reduce((acc, i) => acc + i.price * i.qty, 0);
+  const eligibleSubtotalFor10 = bag.reduce(
+    (acc, i) => (i.isOnSale ? acc : acc + i.price * i.qty),
+    0
+  );
   const firstPurchaseDiscount = isFirstPurchaseEligible
-    ? Number((subtotal * 0.1).toFixed(2))
+    ? Number((eligibleSubtotalFor10 * 0.1).toFixed(2))
     : 0;
   const discountedSubtotal = Math.max(0, subtotal - firstPurchaseDiscount);
   const isFreeShippingUnlocked = discountedSubtotal >= FREE_SHIPPING_THRESHOLD;
@@ -1326,9 +1347,10 @@ export default function Store() {
     const itemsPayload = currentItems.map((i) => ({
       product_id: i.productId,
       qty: i.qty,
-      price: isFirstPurchaseEligible
-        ? Number((i.price * 0.9).toFixed(2))
-        : i.price,
+      price:
+        isFirstPurchaseEligible && !i.isOnSale
+          ? Number((i.price * 0.9).toFixed(2))
+          : i.price,
       label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
     }));
 
@@ -1552,11 +1574,18 @@ export default function Store() {
       )
     : null;
 
-  const modalActivePrice = selectedProduct
+  const modalRegularPrice = selectedProduct
     ? modalActiveVariant?.price ||
       selectedProduct.priceByColor[modalColor] ||
       selectedProduct.basePrice
     : 0;
+  const modalIsOnSale =
+    modalActiveVariant?.salePrice != null &&
+    modalActiveVariant.salePrice > 0 &&
+    modalActiveVariant.salePrice < modalRegularPrice;
+  const modalActivePrice = modalIsOnSale
+    ? modalActiveVariant.salePrice
+    : modalRegularPrice;
 
   const modalDisplayColors = selectedProduct
     ? selectedSizeFilter !== "TODAS" || activeNav === "DISPONIBLES"
@@ -2039,6 +2068,13 @@ export default function Store() {
                   <div className="lb-card-media">
                     {colorStock <= 0 ? (
                       <span className="lb-stock-tag out">Agotado</span>
+                    ) : product.saleByColor[currentColor] ? (
+                      <span
+                        className="lb-stock-tag"
+                        style={{ background: "#5e1f26", color: "#fbf5ea" }}
+                      >
+                        Oferta
+                      </span>
                     ) : (
                       <span
                         className={`lb-stock-tag ${
@@ -2342,8 +2378,22 @@ export default function Store() {
 
             <div className="lb-modal-body">
               <h3 className="lb-modal-title">{selectedProduct.displayName}</h3>
-              <div className="lb-modal-price">
-                ${modalActivePrice.toFixed(2)}
+              <div className="lb-modal-price" style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span style={modalIsOnSale ? { color: "#7a232b" } : undefined}>
+                  ${modalActivePrice.toFixed(2)}
+                </span>
+                {modalIsOnSale && (
+                  <span
+                    style={{
+                      fontSize: 13,
+                      color: "var(--ink-muted)",
+                      textDecoration: "line-through",
+                      fontWeight: 400,
+                    }}
+                  >
+                    ${modalRegularPrice.toFixed(2)}
+                  </span>
+                )}
               </div>
 
               <div className="lb-modal-meta">
@@ -2776,8 +2826,22 @@ export default function Store() {
                           </div>
                         </div>
 
-                        <div style={{ fontSize: 12, fontWeight: 600 }}>
-                          ${(item.price * item.qty).toFixed(2)}
+                        <div style={{ fontSize: 12, fontWeight: 600, textAlign: "right" }}>
+                          <div style={item.isOnSale ? { color: "#7a232b" } : undefined}>
+                            ${(item.price * item.qty).toFixed(2)}
+                          </div>
+                          {item.isOnSale && item.originalPrice > item.price && (
+                            <div
+                              style={{
+                                fontSize: 10,
+                                color: "var(--ink-muted)",
+                                textDecoration: "line-through",
+                                fontWeight: 400,
+                              }}
+                            >
+                              ${(item.originalPrice * item.qty).toFixed(2)}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
