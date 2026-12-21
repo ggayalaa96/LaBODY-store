@@ -1123,10 +1123,21 @@ export default function Store() {
         (v) =>
           v.color === preColor &&
           v.size === selectedSizeFilter &&
-          v.stock > 0
+          v.stock > 0 &&
+          (activeNav !== "OFERTAS" ||
+            (v.salePrice != null && v.salePrice > 0 && v.salePrice < v.price))
       )
         ? selectedSizeFilter
-        : product.variants.find((v) => v.color === preColor && v.stock > 0)
+        : product.variants.find(
+            (v) =>
+              v.color === preColor &&
+              v.stock > 0 &&
+              (activeNav !== "OFERTAS" ||
+                (v.salePrice != null &&
+                  v.salePrice > 0 &&
+                  v.salePrice < v.price))
+          )?.size ||
+          product.variants.find((v) => v.color === preColor && v.stock > 0)
             ?.size ||
           product.sizes[0] ||
           "M";
@@ -1627,7 +1638,9 @@ export default function Store() {
     : modalRegularPrice;
 
   const modalDisplayColors = selectedProduct
-    ? selectedSizeFilter !== "TODAS" || activeNav === "DISPONIBLES"
+    ? selectedSizeFilter !== "TODAS" ||
+      activeNav === "DISPONIBLES" ||
+      activeNav === "OFERTAS"
       ? getMatchingColors(selectedProduct)
       : selectedProduct.colors
     : [];
@@ -1822,11 +1835,7 @@ export default function Store() {
       <header className="lb-header">
         <div className="lb-header-inner">
           <nav className="lb-nav-links">
-            {[
-              "COLECCIÓN",
-              "DISPONIBLES",
-              ...(hasAnyActiveOffers ? ["OFERTAS"] : []),
-            ].map((tab) => (
+            {["COLECCIÓN", "DISPONIBLES"].map((tab) => (
               <button
                 key={tab}
                 className={`lb-nav-btn ${activeNav === tab ? "active" : ""}`}
@@ -2087,7 +2096,9 @@ export default function Store() {
             {filteredProducts.map((product) => {
               const matchingColors = getMatchingColors(product);
               const visibleColors =
-                selectedSizeFilter !== "TODAS" || activeNav === "DISPONIBLES"
+                selectedSizeFilter !== "TODAS" ||
+                activeNav === "DISPONIBLES" ||
+                activeNav === "OFERTAS"
                   ? matchingColors
                   : product.colors;
 
@@ -2107,7 +2118,14 @@ export default function Store() {
 
               const availableSizesForColor = product.sizes.filter((sz) =>
                 product.variants.some(
-                  (v) => v.color === currentColor && v.size === sz && v.stock > 0
+                  (v) =>
+                    v.color === currentColor &&
+                    v.size === sz &&
+                    v.stock > 0 &&
+                    (activeNav !== "OFERTAS" ||
+                      (v.salePrice != null &&
+                        v.salePrice > 0 &&
+                        v.salePrice < v.price))
                 )
               );
 
@@ -2227,9 +2245,33 @@ export default function Store() {
                     ))}
                   </div>
 
-                  <div className="lb-card-price">
-                    ${colorPrice.toFixed(2)}
-                  </div>
+                  {(() => {
+                    const offerVariant = product.variants.find(
+                      (v) =>
+                        v.color === currentColor &&
+                        v.stock > 0 &&
+                        v.salePrice != null &&
+                        v.salePrice > 0 &&
+                        v.salePrice < v.price
+                    );
+                    if (activeNav === "OFERTAS" && offerVariant) {
+                      return (
+                        <div className="lb-card-price" style={{ display: "flex", alignItems: "baseline", gap: 6, justifyContent: "center" }}>
+                          <span style={{ color: "#7a232b", fontWeight: 600 }}>
+                            ${offerVariant.salePrice.toFixed(2)}
+                          </span>
+                          <span style={{ fontSize: 11, color: "var(--ink-muted)", textDecoration: "line-through", fontWeight: 400 }}>
+                            ${offerVariant.price.toFixed(2)}
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="lb-card-price">
+                        ${colorPrice.toFixed(2)}
+                      </div>
+                    );
+                  })()}
                   <div className="lb-card-sizes">
                     Tallas:{" "}
                     {availableSizesForColor.length > 0
@@ -2500,7 +2542,20 @@ export default function Store() {
 
               <div className="lb-size-row" style={{ marginBottom: showSizeTable ? 10 : 22 }}>
                 <span style={{ fontSize: 12, fontWeight: 600 }}>Talla:</span>
-                {selectedProduct.sizes.map((sz) => {
+                {selectedProduct.sizes
+                  .filter((sz) => {
+                    if (activeNav !== "OFERTAS") return true;
+                    return selectedProduct.variants.some(
+                      (v) =>
+                        v.color === modalColor &&
+                        v.size === sz &&
+                        v.stock > 0 &&
+                        v.salePrice != null &&
+                        v.salePrice > 0 &&
+                        v.salePrice < v.price
+                    );
+                  })
+                  .map((sz) => {
                   const variant = selectedProduct.variants.find(
                     (v) => v.color === modalColor && v.size === sz
                   );
