@@ -57,11 +57,6 @@ function PayPhoneLogoIcon({ size = 20 }) {
 const LOCAL_SHIPPING_CITIES = [
   "guayaquil",
   "gye",
-  "samborondon",
-  "samborondón",
-  "la puntilla",
-  "daule",
-  "la aurora",
 ];
 
 function calculateShippingInfo(rawCity = "", mode = "", orderSubtotal = 0) {
@@ -86,7 +81,7 @@ function calculateShippingInfo(rawCity = "", mode = "", orderSubtotal = 0) {
       isLocal: true,
       isPickup: false,
       isFreeByThreshold: isFree,
-      label: "Envío local (Guayaquil, Samborondón y Daule)",
+      label: "Envío en Guayaquil",
       shortTag: isFree ? "Gratis" : "Local ($3.00)",
     };
   }
@@ -97,7 +92,7 @@ function calculateShippingInfo(rawCity = "", mode = "", orderSubtotal = 0) {
       isLocal: false,
       isPickup: false,
       isFreeByThreshold: isFree,
-      label: "Envío nacional a otras ciudades y provincias",
+      label: "Envío fuera de Guayaquil (otras ciudades y provincias)",
       shortTag: isFree ? "Gratis" : "Nacional ($5.00)",
     };
   }
@@ -152,7 +147,7 @@ function calculateShippingInfo(rawCity = "", mode = "", orderSubtotal = 0) {
       isLocal: true,
       isPickup: false,
       isFreeByThreshold: isFree,
-      label: "Envío local (Guayaquil, Samborondón y Daule)",
+      label: "Envío en Guayaquil",
       shortTag: isFree ? "Gratis" : "Local ($3.00)",
     };
   }
@@ -163,7 +158,7 @@ function calculateShippingInfo(rawCity = "", mode = "", orderSubtotal = 0) {
     isLocal: false,
     isPickup: false,
     isFreeByThreshold: isFree,
-    label: "Envío nacional a otras ciudades y provincias",
+    label: "Envío fuera de Guayaquil (otras ciudades y provincias)",
     shortTag: isFree ? "Gratis" : "Nacional ($5.00)",
   };
 }
@@ -3020,14 +3015,14 @@ export default function Store() {
                         {[
                           {
                             id: "local",
-                            title: "Envío local",
-                            desc: "Guayaquil, Samborondón o Daule",
+                            title: "Envío en Guayaquil",
+                            desc: "Solo dentro de Guayaquil",
                             price: isFreeShippingUnlocked ? "Gratis" : "$3.00",
                           },
                           {
                             id: "national",
-                            title: "Envío nacional",
-                            desc: "Otras ciudades y provincias",
+                            title: "Fuera de Guayaquil",
+                            desc: "Samborondón, Daule y otras ciudades",
                             price: isFreeShippingUnlocked ? "Gratis" : "$5.00",
                           },
                           {
@@ -3111,7 +3106,7 @@ export default function Store() {
                           className="lb-input"
                           placeholder={
                             shippingMode === "local"
-                              ? "Ciudad * (Guayaquil, Samborondón o Daule)"
+                              ? "Ciudad * (Guayaquil)"
                               : "Ciudad / Provincia *"
                           }
                           value={customerCity}
@@ -3242,7 +3237,7 @@ export default function Store() {
                         ? "Entrega"
                         : shippingInfo.isPickup
                         ? "Retiro personal"
-                        : `Envío (${shippingInfo.isLocal ? "Local" : "Nacional"})`}
+                        : `Envío (${shippingInfo.isLocal ? "Guayaquil" : "Fuera de GYE"})`}
                     </span>
                     <span>
                       {!shippingMode
