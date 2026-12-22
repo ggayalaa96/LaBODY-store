@@ -1241,6 +1241,12 @@ export default function Store() {
     discountedSubtotal
   );
   const grandTotal = discountedSubtotal + shippingInfo.cost;
+  const whatsappShippingInfo = calculateShippingInfo(
+    customerCity,
+    shippingMode,
+    subtotal
+  );
+  const whatsappGrandTotal = subtotal + whatsappShippingInfo.cost;
 
   function buildWhatsAppOrderUrl(
     orderTag,
@@ -1379,8 +1385,13 @@ export default function Store() {
 
     const currentItems = [...bag];
     const currentSubtotal = subtotal;
-    const currentDiscount = firstPurchaseDiscount;
-    const currentShipping = shippingInfo.cost;
+    const currentDiscount = method === "PayPhone" ? firstPurchaseDiscount : 0;
+    const currentShippingInfo = calculateShippingInfo(
+      customerCity,
+      shippingMode,
+      Math.max(0, currentSubtotal - currentDiscount)
+    );
+    const currentShipping = currentShippingInfo.cost;
     const currentGrandTotal =
       Math.max(0, currentSubtotal - currentDiscount) + currentShipping;
     const referenceCode = `LB-${Date.now().toString().slice(-6)}`;
@@ -1393,7 +1404,7 @@ export default function Store() {
       product_id: i.productId,
       qty: i.qty,
       price:
-        isFirstPurchaseEligible && !i.isOnSale
+        method === "PayPhone" && isFirstPurchaseEligible && !i.isOnSale
           ? Number((i.price * 0.9).toFixed(2))
           : i.price,
       label: `${i.model} · ${i.garment} (${i.size} · ${i.color}) x${i.qty}`,
@@ -3140,7 +3151,7 @@ export default function Store() {
                         lineHeight: 1.4,
                       }}
                     >
-                      ✨ <strong>10% OFF primera compra activado</strong> · Ahorras{" "}
+                      ✨ <strong>10% OFF primera compra (solo con PayPhone)</strong> · Ahorras{" "}
                       <strong>${firstPurchaseDiscount.toFixed(2)}</strong>
                     </div>
                   ) : (
@@ -3157,7 +3168,7 @@ export default function Store() {
                     >
                       {checkingFirstPurchase
                         ? "Verificando beneficio de primera compra..."
-                        : "✨ Primera compra: 10% OFF."}
+                        : "✨ Primera compra: 10% OFF pagando con PayPhone."}
                     </div>
                   )}
 
@@ -3209,7 +3220,7 @@ export default function Store() {
                         fontWeight: 600,
                       }}
                     >
-                      <span>Descuento primera compra (10%)</span>
+                      <span>Descuento 1ra compra (10% · PayPhone)</span>
                       <span>-${firstPurchaseDiscount.toFixed(2)}</span>
                     </div>
                   )}
@@ -3275,7 +3286,7 @@ export default function Store() {
                   <span>
                     {submitting
                       ? "Reservando..."
-                      : `Pedir por WhatsApp ($${grandTotal.toFixed(2)})`}
+                      : `Pedir por WhatsApp ($${whatsappGrandTotal.toFixed(2)})`}
                   </span>
                 </button>
                 <button
